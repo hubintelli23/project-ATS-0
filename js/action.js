@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.11.0
+/* 액팅 소울 : 0 — action.js  v0.12.0
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.11.0';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.12.0';
 
 (function(){
 'use strict';
@@ -160,19 +160,21 @@ function setupInput(){
     b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(k==='map')return openMap();if(k==='esc')return window.Settings&&Settings.open();press(k)})});
   // 키보드
   const map={shift:'dodge',q:'void',e:'skill',r:'ult',tab:'swap',' ':'jump',f:'interact'};
-  // X: 짧게 누르면 다음 무기, X 를 누른 채 숫자(1~9)를 누르면 그 무기로 바로 바꾼다
-  const XK={held:false,combo:false};const xEnd=()=>{XK.held=false;$('act').classList.remove('xhold')};
+  // X: 짧게(0.25초 안에 떼면) 누르면 바로 옆 무기로. 길게 누르면 번호 선택 모드 — 누른 채 숫자(1~9)로 그 무기로 바로 바꾼다.
+  //    번호 선택 모드에서 숫자 없이 떼면 무기는 그대로.
+  const XK={held:false,long:false,tm:0};
+  const xEnd=()=>{XK.held=false;XK.long=false;clearTimeout(XK.tm);$('act').classList.remove('xhold')};
   addEventListener('keydown',e=>{if(!S.running)return;const k=e.key.toLowerCase();if(k==='tab'||k===' ')e.preventDefault();
     if(e.repeat)return;IN.keys[k]=1;if(window.Settings&&Settings.isOpen())return;if(S.paused&&k!=='m')return;
     if(k==='m'){mapOpen()?closeMap():openMap();return}
     if(mapOpen())return;
     const dg=/^Digit([1-9])$/.exec(e.code||'')||/^Numpad([1-9])$/.exec(e.code||'');
-    if(k==='x'){XK.held=true;XK.combo=false;$('act').classList.add('xhold');return}
-    if(dg){selectWeapon(+dg[1]-1);if(XK.held)XK.combo=true;return}
+    if(k==='x'){XK.held=true;XK.long=false;clearTimeout(XK.tm);XK.tm=setTimeout(()=>{if(XK.held){XK.long=true;$('act').classList.add('xhold')}},250);return}
+    if(dg){if(XK.held){XK.long=true;$('act').classList.add('xhold')}selectWeapon(+dg[1]-1);return}
     if(k==='p'&&DEF&&DEF.practice){window.dispatchEvent(new CustomEvent('as-practice'));return}
     if(map[k])press(map[k])});
   addEventListener('keyup',e=>{const k=e.key.toLowerCase();IN.keys[k]=0;
-    if(k==='x'&&XK.held){const c=XK.combo;xEnd();if(!c&&S.running&&!S.paused&&!mapOpen())press('swap')}});
+    if(k==='x'&&XK.held){const lg=XK.long;xEnd();if(!lg&&S.running&&!S.paused&&!mapOpen())press('swap')}});
   addEventListener('blur',()=>{IN.keys={};atkRelease();xEnd()});
   // 무기 줄을 누르면(휴대폰 터치 포함) 그 무기로 바로 전환
   $('wpnRow')&&$('wpnRow').addEventListener('pointerdown',e=>{const sp=e.target.closest('[data-i]');if(!sp||!S.running||S.paused)return;e.preventDefault();e.stopPropagation();selectWeapon(+sp.dataset.i)});
@@ -294,7 +296,7 @@ function attackHit(){
   sfx(any?(heavy||fin||isEgo()?'heavy':'hit'):'ui')}
 function hitEnemy(e,raw,o={}){
   if(e.lock||e.inv){num(e.x,DEF.H*.75,e.z,'무효','');e.flash=.05;return}
-  let d=raw*(P.fear>0?.6:1)*(e.vuln>0?FUSE.vuln:1);if(P.crit>0&&!o.noCrit){d*=2;P.crit--}
+  let d=raw*(P.fear>0?.6:1)*(e.vuln>0?FUSE.vuln:1)*(e.dread>0?1.3:1);if(P.crit>0&&!o.noCrit){d*=2;P.crit--}
   if(e.barrier&&!o.pierce)d*=.5;d=Math.round(d);
   e.lastHitT=S.time;if(DEF.practice){PR.log.push([S.time,d]);if(PR.log.length>300)PR.log.shift()}
   const before=e.hp;e.hp-=d;const floor=DEF.noJudge?0:DEF.tutorial?e.max*.3:1;if(e.hp<floor)e.hp=floor;
@@ -368,11 +370,28 @@ const SKILL={
   void:{name:'보이드 셰이드 · 파편 방출',btn:'파편 방출',cd:7},
   arche:{name:'아르케 · 기원의 일섬',btn:'기원의 일섬',cd:8},
   // 공명 베기 변형 — 에고웨폰(흡수한 바디움의 마검)마다 하나씩
-  reson:{ter:{name:'공명 베기 · 공포',btn:'공명 · 공포',cd:10},
-         ign:{name:'공명 베기 · 분노',btn:'공명 · 분노',cd:10},
-         gel:{name:'공명 베기 · 슬픔',btn:'공명 · 슬픔',cd:10},
-         lum:{name:'공명 베기 · 기쁨',btn:'공명 · 기쁨',cd:10},
-         ven:{name:'공명 베기 · 교만',btn:'공명 · 교만',cd:10}}};
+  reson:{ter:{name:'공명 베기 · 공포 — 그림자 처형',btn:'공명 · 공포',cd:10},
+         ign:{name:'공명 베기 · 분노 — 화염 파도',btn:'공명 · 분노',cd:10},
+         gel:{name:'공명 베기 · 슬픔 — 눈물의 결빙',btn:'공명 · 슬픔',cd:10},
+         lum:{name:'공명 베기 · 기쁨 — 환희의 빛기둥',btn:'공명 · 기쁨',cd:10},
+         ven:{name:'공명 베기 · 교만 — 진공 소용돌이',btn:'공명 · 교만',cd:10}}};
+/* 궁극기(R) — 든 무기에 따라 달라진다. 시너지아 · 공허의 파편 · 아르케 = 「공허 개방」, 에고웨폰 = 그 감정의 개방.
+   E 스킬과 궁극기는 무기마다 모양(범위)과 효과가 겹치지 않게 나눈다.
+   ┌ 무기        E 스킬 (모양 · 효과)                          궁극기 (모양 · 효과)
+   │ 센티아      대상 위 절단선 3개 · 약점 1.5배               ┐
+   │ 센수스      돌진 베기 4연속 → 휩쓸기 · 돌진 중 무적       │ 공허 개방: 주변 7.5m 60 · 2.5초 경직 · 흡융 핵 소거
+   │ 공허의 파편 앞 부채꼴 파편 5발                            │
+   │ 아르케      앞으로 꿰뚫고 지나가는 돌진 일섬 + 균열       ┘
+   │ 테로르      대상 등 뒤 그림자 2연격 · 「공포 낙인」(받는 피해 ×1.3, 5초)   악몽의 군세: 9m 안 모두 공포(3초 행동 불가) · 그림자 낙하 3연격 · 낙인
+   │ 이그니스    앞 110° 화염 파도 2번 · 화상                  분노의 대폭발: 도약 내려찍기 6m 폭발 · 5초 불기둥 고리(지속 피해)
+   │ 젤리다      발밑 원형 결빙(동결) → 파쇄                   눈물의 빙하: 다섯 갈래 별 모양 얼음 가시 10m · 동결 3초 → 파쇄
+   │ 루미나스    대상 자리 빛기둥 3번 낙하 · 이든 회복 6        환희의 성광: 대상 자리 거대한 빛기둥 4m · 8연타 · 이든 회복 30
+   └ 벤투스      대상 자리 진공 소용돌이(끌어당김)             천공 폭풍: 이든 둘레 10m 모두 끌어모아 띄운 뒤 내리꽂기
+   감정 개방은 흡융 핵을 지우지 못한다 (흡융은 공허만 다룬다) — 핵 기믹 때는 시너지아로 바꿔 공허 개방 */
+const ULT={void:{name:'궁극기 · 공허 개방',btn:'공허 개방'},
+  ter:{name:'공포 개방 · 악몽의 군세',btn:'악몽의 군세'},ign:{name:'분노 개방 · 분노의 대폭발',btn:'대폭발'},
+  gel:{name:'슬픔 개방 · 눈물의 빙하',btn:'눈물의 빙하'},lum:{name:'기쁨 개방 · 환희의 성광',btn:'환희의 성광'},ven:{name:'교만 개방 · 천공 폭풍',btn:'천공 폭풍'}};
+const ultKind=()=>isEgo()&&ULT[P.weapon]?P.weapon:'void';
 /* ── 에고웨폰: 이든이 포획한 바디움(마검)의 사념 ─────────────────────
    바디움 다섯 — 분노 이그니스 · 두려움 테로르 · 슬픔 젤리다 · 기쁨 루미나스 · 교만 벤투스.
    체험판 스토리(0~2막)에서는 테로르만. 마지막 네시스 전투에서는 다섯 모두 + 센티아·센수스 + 이든의 고유 권능(아르케) = 8가지 권능.
@@ -425,13 +444,17 @@ function sensusSkill(){callout(SKILL.sensus.name,'vio');sfx('heavy');burst('sens
     FX.spawn('spark',{x:P.x+fx*1.2,y:1.1,z:P.z+fz*1.2,n:5,col:[1,.6,.3],speed:5});sfx('hit');hitAt(P.x+fx*1.1,P.z+fz*1.1,1.6,9)});
   later(.7,()=>{FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face,roll:0,dir:1,r:3.2,col:[1,.55,.25],life:.3});FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face+Math.PI,roll:0,dir:1,r:3.2,col:[1,.55,.25],life:.3});
     FX.spawn('ring',{x:P.x,z:P.z,size:1.2,grow:2.2,life:.4,col:[1,.55,.25]});sfx('heavy');shake(.25);hitAt(P.x,P.z,3.2,20,{stagger:true})})}
-// 공명 베기 · 공포 (에고웨폰 테로르): 앞쪽 8m 일직선 관통 베기 34, 맞은 적 1.2초 경직, 동기화율 +20. 공명 헤일로(황금 7개 재구성 고리)
-function resonSlash(){const R=SKILL.reson.ter;P.sync=Math.min(100,P.sync);P.resonT=1.4;burst('fear',.9);callout(R.name,'vio');sfx('heavy');
-  const fx=Math.sin(P.face),fz=Math.cos(P.face),L=8,W=1.6;
-  for(let i=1;i<=L;i+=1.4)FX.spawn('slash',{x:P.x+fx*i,y:1,z:P.z+fz*i,yaw:P.face,roll:Math.PI/2,dir:1,r:1.4,col:[.85,.25,.6],life:.3});
-  FX.spawn('beam',{x:P.x+fx*L*.5,z:P.z+fz*L*.5,col:[.8,.2,.6],life:.4});
-  for(const en of alive()){const dx=en.x-P.x,dz=en.z-P.z,along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);if(along>-.5&&along<L&&side<W){hitEnemy(en,34,{stagger:true,weapon:'ter'});if(!en.lock&&!en.dead&&en.state!=='stun'){en.state='stun';en.stun=Math.max(en.stun||0,1.2);S.tele=S.tele.filter(t=>t.e!==en);en.att=null}}}
-  if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);if(along>-.5&&along<L&&side<W+.4)hitCore(c,34)}
+// 공통: 경직(행동 불가) — 잠긴 적·무적 적은 제외
+function stunE(en,t){if(en.lock||en.inv||en.dead)return;en.state='stun';en.stun=Math.max(en.stun||0,t);S.tele=S.tele.filter(q=>q.e!==en);en.att=null}
+/* 공명 베기 · 공포 — 그림자 처형 (테로르). 대상의 등 뒤에 이든의 그림자가 솟아 두 번 벤다 16 × 2,
+   맞은 대상에 「공포 낙인」 5초 — 받는 피해 ×1.3. (일직선 · 원형이 아닌, 단일 대상 디버프) 동기화율 +20 */
+function resonSlash(){const R=SKILL.reson.ter;P.resonT=1.4;burst('fear',.9);callout(R.name,'vio');sfx('void');
+  const t=skTarget(9);const cx=t?t.x:P.x+Math.sin(P.face)*3,cz=t?t.z:P.z+Math.cos(P.face)*3;const a=Math.atan2(cx-P.x,cz-P.z),bx=cx+Math.sin(a)*1.1,bz=cz+Math.cos(a)*1.1;
+  FX.spawn('glow',{x:bx,y:1,z:bz,size:1.8,col:[.45,.1,.6],life:.6});FX.spawn('ring',{x:bx,z:bz,size:.4,grow:1.2,life:.5,col:[.7,.3,1]});
+  for(let i=0;i<2;i++)later(.18+i*.2,()=>{FX.spawn('slash',{x:bx,y:1.1,z:bz,yaw:a+Math.PI,roll:i?.6:-.6,dir:i?-1:1,r:1.9,col:[.75,.2,.85],life:.22});sfx('hit');
+    for(const en of alive())if(Math.hypot(en.x-cx,en.z-cz)<=1.7){hitEnemy(en,16,{weapon:'ter',stagger:i===1});if(i===1&&!en.dead){en.dread=5;FX.spawn('vring',{x:en.x,y:DEF.H+.3,z:en.z,size:.6,life:.6,col:[.7,.3,1]})}}
+    if(fuseOn())for(const c of S.fuse.cores)if(!c.dead&&Math.hypot(c.x-cx,c.z-cz)<=1.8)hitCore(c,16)});
+  later(.45,()=>callout('공포 낙인 · 받는 피해 ×1.3','vio'));
   P.sync=Math.min(100,P.sync+20)}
 /* 공명 베기 · 분노 (이그니스) — 대검에서 화염의 파도를 두 번 내보낸다. 앞쪽 110° · 6.5m, 18 × 2, 맞은 적은 3초 동안 불탄다(4 × 3). 동기화율 +20 */
 function coneHit(r,ang,dmg,o={}){const fx=Math.sin(P.face),fz=Math.cos(P.face),cA=Math.cos(ang*Math.PI/360);const hit=[];
@@ -446,16 +469,17 @@ function resonAnger(){const R=SKILL.reson.ign;P.resonT=1.4;burst('anger',1);call
 /* 공명 베기 · 슬픔 (젤리다) — 발밑에 4.5m 얼음 장을 펼쳐 얼리고(20, 1.8초 동결), 0.7초 뒤 얼음이 깨지며 22. 동기화율 +20 */
 function resonSorrow(){const R=SKILL.reson.gel;P.resonT=1.4;burst('sorrow',1);callout(R.name,'vio');sfx('parry');const x=P.x,z=P.z;
   FX.spawn('ring',{x,z,size:.8,grow:4,life:.5,col:[.6,.85,1]});FX.spawn('vring',{x,y:1.2,z,size:2,life:.5,col:[.75,.92,1]});
-  for(const en of alive())if(Math.hypot(en.x-x,en.z-z)<=4.8){hitEnemy(en,20,{weapon:'gel'});if(!en.lock&&!en.inv&&!en.dead&&en.state!=='stun'){en.state='stun';en.stun=Math.max(en.stun||0,1.8);S.tele=S.tele.filter(t=>t.e!==en);en.att=null}}
+  for(const en of alive())if(Math.hypot(en.x-x,en.z-z)<=4.8){hitEnemy(en,20,{weapon:'gel'});stunE(en,1.8)}
   if(fuseOn())for(const c of S.fuse.cores)if(!c.dead&&Math.hypot(c.x-x,c.z-z)<=4.8)hitCore(c,20);
   later(.7,()=>{FX.spawn('spark',{x,y:.8,z,n:26,col:[.75,.92,1],speed:8});FX.spawn('ring',{x,z,size:1,grow:3.5,life:.4,col:[.85,.95,1]});sfx('heavy');shake(.22);hitAt(x,z,4.8,22,{weapon:'gel',stagger:true})});
   P.sync=Math.min(100,P.sync+20)}
-/* 공명 베기 · 기쁨 (루미나스) — 빛의 잔상. 대상 주위 세 방향에서 순간이동하며 벤다 12 × 3, 마지막 섬광 14 = 50. 동안 무적. 동기화율 +20 */
-function resonJoy(){const R=SKILL.reson.lum;P.resonT=1.4;burst('gold',1);callout(R.name,'vio');sfx('parry');P.iframe=Math.max(P.iframe,.75);
-  for(let i=0;i<3;i++)later(.04+i*.13,()=>{const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*3,cz=t?t.z:P.z+Math.cos(P.face)*3;const a=P.face+Math.PI+(i-1)*2.1;
-    FX.spawn('glow',{x:P.x,y:1.2,z:P.z,size:1.3,col:[1,.92,.6],life:.3});P.x=cx+Math.sin(a)*1.3;P.z=cz+Math.cos(a)*1.3;P.face=Math.atan2(cx-P.x,cz-P.z);
-    FX.spawn('slash',{x:P.x,y:1.1,z:P.z,yaw:P.face,roll:(i-1)*.5,dir:i%2?-1:1,r:2,col:[1,.92,.55],life:.2});sfx('hit');hitAt(cx,cz,1.4,12,{weapon:'lum'})});
-  later(.48,()=>{const t=skTarget(8);const cx=t?t.x:P.x,cz=t?t.z:P.z;FX.spawn('vring',{x:cx,y:1.2,z:cz,size:1.6,life:.4,col:[1,.95,.7]});FX.spawn('spark',{x:cx,y:1.2,z:cz,n:18,col:[1,.9,.5],speed:6});shake(.2);sfx('heavy');hitAt(cx,cz,2.2,14,{weapon:'lum',stagger:true})});
+/* 공명 베기 · 기쁨 — 환희의 빛기둥 (루미나스). 이든은 제자리에서 검을 들어 올리고, 대상 자리에 하늘에서 빛기둥이 세 번 떨어진다
+   (0.25초 간격, 반경 2.2m, 15 × 3). 기둥이 맞힐 때마다 이든 체력 2 회복. (돌진·순간이동 없음 — 센수스와 구분) 동기화율 +20 */
+function resonJoy(){const R=SKILL.reson.lum;P.resonT=1.4;burst('gold',1);callout(R.name,'vio');sfx('parry');
+  const t=skTarget(10);FX.spawn('vring',{x:P.x,y:2.2,z:P.z,size:.8,life:.5,col:[1,.95,.6]});
+  for(let i=0;i<3;i++)later(.2+i*.25,()=>{const tt=skTarget(10)||t;const cx=tt?tt.x+(i-1)*.5:P.x+Math.sin(P.face)*4,cz=tt?tt.z:P.z+Math.cos(P.face)*4;
+    FX.spawn('beam',{x:cx,z:cz,col:[1,.92,.55],life:.35});FX.spawn('ring',{x:cx,z:cz,size:.5,grow:2,life:.35,col:[1,.9,.5]});FX.spawn('spark',{x:cx,y:.4,z:cz,n:10,col:[1,.9,.5],speed:5});sfx('heavy');shake(.15);
+    if(hitAt(cx,cz,2.2,15,{weapon:'lum',stagger:i===2}))P.hp=Math.min(P.max,P.hp+2)});
   P.sync=Math.min(100,P.sync+20)}
 /* 공명 베기 · 교만 (벤투스) — 대상 자리에 진공 소용돌이. 0.18초마다 6 × 6으로 끌어당기며 베고, 끝에 터진다 14 = 50. 동기화율 +20 */
 function resonPride(){const R=SKILL.reson.ven;P.resonT=1.4;burst('pride',1);callout(R.name,'vio');sfx('void');const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*4,cz=t?t.z:P.z+Math.cos(P.face)*4;
@@ -496,16 +520,50 @@ function doSkill(){if(!canAct()||!grounded())return;const mode=skillMode(),key=s
 // 궁극기(R): 공명 게이지 100 소모
 function doUlt(){if(P.ult<100||!canAct()||!grounded())return;P.ult=0;P.state='ult';P.t=0;P.ultHit=false;aimFace();
   if(tut&&tut.step===7)tut.ulted=1;sfx('judge');slow(.9,.35);vfx();
+  P.ultKind=ultKind();
+  if(P.ultKind!=='void'){const U=ULT[P.ultKind],E=EGO[P.ultKind];callout(U.name,'vio');burst(E.dom,1.6);FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.4,life:.6,col:E.col});hud();return}
   if(linkMax()&&!DEF.phases&&!archeHeld()){P.arche=ARCHE.dur;P.weapon='syn';edenWeapons();callout('공허 개방 · 아르케 해방','vio');burst('void',1.6);
     FX.spawn('beam',{x:P.x,z:P.z,col:[.75,.6,1],life:1});
     if(!S.archeTip){S.archeTip=1;tip(ctx.partner==='A'?'“링크가 전부 이어졌어. 아르케… 이게 네 진짜 검이야.”':'“주인, 고리가 다 이어졌어! 아르케야!”')}}
   else{callout('궁극기 · 공허 개방','vio');burst('void',1.1)}
   FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.4,life:.6,col:[.6,.45,1]});hud()}
-function ultHit(){P.ultHit=true;FX.spawn('ring',{x:P.x,z:P.z,size:1.5,grow:4.5,life:.8,col:[.6,.45,1]});FX.spawn('beam',{x:P.x,z:P.z,col:[.55,.4,1],life:.8});
+function ultHit(){P.ultHit=true;if(P.ultKind&&P.ultKind!=='void'){EMO_ULT[P.ultKind]();return}FX.spawn('ring',{x:P.x,z:P.z,size:1.5,grow:4.5,life:.8,col:[.6,.45,1]});FX.spawn('beam',{x:P.x,z:P.z,col:[.55,.4,1],life:.8});
   FX.spawn('spark',{x:P.x,y:.5,z:P.z,n:24,col:[.75,.6,1],speed:8});shake(.45);sfx('heavy');
   if(fuseOn())coresInRadius(FUSE.ultR,true);else fuseVoidTrigger();
   for(const e of alive()){if(e.lock||Math.hypot(e.x-P.x,e.z-P.z)>7.5)continue;e.stacks=0;S.tele=S.tele.filter(t=>t.e!==e);e.att=null;e.state='stun';e.stun=2.5;
     if(curId==='phobia'){e.barrier=0;e.brokenT=6}hitEnemy(e,60,{pierce:1,noCrit:1})}}
+/* ── 감정 개방 (에고웨폰 궁극기) ── 포비아 장막은 어느 개방으로도 깨진다 */
+function ultCommon(e){if(curId==='phobia'&&e.barrier){e.barrier=0;e.brokenT=6}}
+const EMO_ULT={
+  // 공포: 9m 안 모두 3초 행동 불가 + 공포 낙인 6초, 각자의 머리 위로 그림자 칼날이 세 번 떨어진다 14 × 3
+  ter(){const x=P.x,z=P.z;FX.spawn('ring',{x,z,size:1,grow:8,life:.9,col:[.55,.15,.75]});FX.spawn('glow',{x,y:1,z,size:5,col:[.3,.05,.45],life:.8});shake(.4);sfx('void');
+    const hit=alive().filter(e=>Math.hypot(e.x-x,e.z-z)<=9);for(const e of hit){ultCommon(e);stunE(e,3);e.dread=6;e.stacks=0}
+    for(let i=0;i<3;i++)later(.3+i*.3,()=>{for(const e of hit){if(e.dead)continue;FX.spawn('slash',{x:e.x,y:1.6,z:e.z,yaw:i*1.1,roll:Math.PI/2,dir:1,r:1.6,col:[.75,.2,.85],life:.22});FX.spawn('spark',{x:e.x,y:1.2,z:e.z,n:6,col:[.7,.3,1],speed:4});hitEnemy(e,14,{weapon:'ter',pierce:1,noCrit:1})}sfx('hit')});
+    later(.2,()=>callout('공포 — 3초 행동 불가 · 공포 낙인','vio'))},
+  // 분노: 내려찍어 6m 폭발 40 → 5초 동안 불기둥 고리(반경 6m 안, 0.5초마다 5)
+  ign(){const x=P.x,z=P.z;FX.spawn('ring',{x,z,size:1,grow:6,life:.6,col:[1,.45,.15]});FX.spawn('beam',{x,z,col:[1,.5,.2],life:.7});FX.spawn('spark',{x,y:.5,z,n:30,col:[1,.5,.15],speed:9});shake(.5);sfx('heavy');
+    for(const e of alive())if(Math.hypot(e.x-x,e.z-z)<=6){ultCommon(e);stunE(e,1.2);hitEnemy(e,40,{weapon:'ign',pierce:1,noCrit:1})}
+    for(let t=1;t<=10;t++)later(t*.5,()=>{for(let k=0;k<8;k++){const a=k*Math.PI/4+t*.2;FX.spawn('glow',{x:x+Math.sin(a)*5.5,y:.8,z:z+Math.cos(a)*5.5,size:1.4,col:[1,.4,.1],life:.5})}
+      for(const e of alive())if(Math.hypot(e.x-x,e.z-z)<=6.2)hitEnemy(e,5,{weapon:'ign',noCrit:1})})},
+  // 슬픔: 다섯 갈래 별 모양 얼음 가시(각 10m · 폭 1.4m) 28 · 3초 동결 → 1초 뒤 파쇄 22
+  gel(){const x=P.x,z=P.z,dirs=[];for(let k=0;k<5;k++)dirs.push(P.face+k*Math.PI*2/5);const hit=new Set();shake(.35);sfx('parry');
+    for(const a of dirs){const fx=Math.sin(a),fz=Math.cos(a);for(let t=1;t<=10;t+=1)later(t*.03,()=>{FX.spawn('glow',{x:x+fx*t,y:.7,z:z+fz*t,size:1,col:[.65,.88,1],life:.9});FX.spawn('spark',{x:x+fx*t,y:.5,z:z+fz*t,n:2,col:[.8,.95,1],speed:2})});
+      for(const e of alive()){const dx=e.x-x,dz=e.z-z,al=dx*fx+dz*fz,sd=Math.abs(dx*fz-dz*fx);if(al>-.5&&al<10.5&&sd<1.4)hit.add(e)}}
+    later(.3,()=>{for(const e of hit){if(e.dead)continue;ultCommon(e);hitEnemy(e,28,{weapon:'gel',pierce:1,noCrit:1});stunE(e,3)}});
+    later(1.3,()=>{for(const e of hit){if(e.dead)continue;FX.spawn('spark',{x:e.x,y:1,z:e.z,n:16,col:[.8,.95,1],speed:7});hitEnemy(e,22,{weapon:'gel',pierce:1,noCrit:1,stagger:true})}sfx('heavy');shake(.3)})},
+  // 기쁨: 대상 자리에 거대한 빛기둥(반경 4m) 0.15초마다 8 × 8, 이든 체력 30 회복
+  lum(){const t=nearest(12);const x=t?t.x:P.x+Math.sin(P.face)*4,z=t?t.z:P.z+Math.cos(P.face)*4;P.hp=Math.min(P.max,P.hp+30);callout('체력 회복 +30','');
+    FX.spawn('ring',{x,z,size:4,grow:0,life:1.5,col:[1,.92,.55]});
+    for(let i=0;i<8;i++)later(.15+i*.15,()=>{FX.spawn('beam',{x:x+(Math.random()-.5)*2,z:z+(Math.random()-.5)*2,col:[1,.93,.6],life:.3});if(i%2===0)shake(.15);sfx('hit');
+      for(const e of alive())if(Math.hypot(e.x-x,e.z-z)<=4.2){if(i===0)ultCommon(e);hitEnemy(e,8,{weapon:'lum',pierce:1,noCrit:1,stagger:i===7})}});
+    later(1.4,()=>{FX.spawn('spark',{x,y:1.5,z,n:28,col:[1,.9,.5],speed:8});FX.spawn('vring',{x,y:1.5,z,size:2.4,life:.5,col:[1,.95,.7]})})},
+  // 교만: 10m 안 모두 이든 앞 2m로 끌어모은다(1초) → 띄워(2초 경직) → 내리꽂기 45
+  ven(){const x=P.x,z=P.z,fx=Math.sin(P.face),fz=Math.cos(P.face),cx=x+fx*2,cz=z+fz*2;const hit=alive().filter(e=>Math.hypot(e.x-x,e.z-z)<=10);
+    FX.spawn('ring',{x:cx,z:cz,size:9,grow:-8,life:1,col:[.6,1,.7]});sfx('void');for(const e of hit){ultCommon(e);stunE(e,2.6)}
+    for(let i=0;i<6;i++)later(i*.16,()=>{FX.spawn('slash',{x:cx,y:.8+i*.25,z:cz,yaw:i*1.05,roll:0,dir:1,r:3,col:[.6,1,.7],life:.2});
+      for(const e of hit){if(e.dead||e.lock)continue;const dx=cx-e.x,dz=cz-e.z,d=Math.hypot(dx,dz);if(d>.5){const m=Math.min(d-.4,1.4);e.x+=dx/d*m;e.z+=dz/d*m}hitEnemy(e,3,{weapon:'ven',noCrit:1})}});
+    later(1.3,()=>{FX.spawn('beam',{x:cx,z:cz,col:[.65,1,.75],life:.6});FX.spawn('ring',{x:cx,z:cz,size:.5,grow:4,life:.5,col:[.7,1,.8]});FX.spawn('spark',{x:cx,y:1,z:cz,n:26,col:[.6,1,.7],speed:8});shake(.5);sfx('heavy');
+      for(const e of hit)if(!e.dead)hitEnemy(e,45,{weapon:'ven',pierce:1,noCrit:1,stagger:true})})}};
 function nextWeapon(){const l=ownedWeapons();return l[(l.indexOf(heldWeapon())+1)%l.length]}
 function equip(n){if(EGO[n])P.weapon=n;else{P.weapon='syn';P.sister=n}
   edenWeapons();sfx('void');const col=EGO[n]?EGO[n].col:n==='sentia'?[.6,.9,1]:n==='sensus'?[1,.65,.35]:[.7,.5,1];FX.spawn('vring',{x:P.x,y:1,z:P.z,size:.9,life:.35,col});
@@ -699,7 +757,7 @@ function updateEnemy(e,dt){
   if(curId==='furor'&&e.state!=='stun'&&!(P.arche>0)){e.stackT+=dt;if(e.stackT>4.5){e.stackT=0;if(e.stacks<6){e.stacks++;hud();if(e.stacks===3&&!e.flags.h3){e.flags.h3=1;tip(ctx.partner==='A'?'“열기 3중첩. 지금 지워.”':'“너무 뜨거워! 지금 「공허의 시야」!”')}}}}
   if(curId==='teror'&&!e.flags.eye&&e.state!=='stun'&&!(P.arche>0)){e.stackT+=dt;if(e.stackT>5.5){e.stackT=0;if(e.stacks<6){e.stacks++;hud()}}}
   if(curId==='phobia'&&e.brokenT>0){e.brokenT-=dt;if(e.brokenT<=0)hud()}
-  if(e.vuln>0)e.vuln=Math.max(0,e.vuln-dt);
+  if(e.vuln>0)e.vuln=Math.max(0,e.vuln-dt);if(e.dread>0)e.dread=Math.max(0,e.dread-dt);
   const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz)||1;
   if(e.state==='stun'){e.stun-=dt;if(e.stun<=0){e.state='idle';e.cool=.5}return}
   if(e.state==='stag'){e.t+=dt;if(e.t>.5){e.state='idle';e.cool=.6}return}
@@ -866,7 +924,7 @@ function hud(){const e=ENS.length>1?null:ENS[0];
   const ch=[];if(e){if(curId==='furor'&&e.stacks)ch.push(['red',`열기 ${e.stacks}`]);if(curId==='teror')ch.push(e.flags.eye?['gry','공포 수확 소멸']:['vio',`공포 수확 +${e.stacks*2}`]);
     if(curId==='phobia'){ch.push(e.barrier?['vio','성흔 장벽 · 받는 피해 절반']:['gry',`장벽 깨짐 ${Math.ceil(Math.max(0,e.brokenT))}초`]);if(e.fed)ch.push(['red',`포식 +${e.fed*4}`])}
     if(S.omen)ch.push(['red','흡융의 징조']);if(fuseOn())ch.push(['red',(S.fuse.kind==='brand'?'흡융 낙인':'흡융 핵 전개')+' · 피해 무효'])
-    if(e.vuln>0)ch.push(['org',`무방비 · 받는 피해 ×${FUSE.vuln}`]);
+    if(e.vuln>0)ch.push(['org',`무방비 · 받는 피해 ×${FUSE.vuln}`]);if(e.dread>0)ch.push(['vio','공포 낙인 · 받는 피해 ×1.3']);
     if(e.state==='stun'&&!cine)ch.push(['gry','경직'])}
   $('aChips').innerHTML=ch.map(c=>`<span class="chip ${c[0]}">${c[1]}</span>`).join('');
   $('pHp').style.width=Math.max(0,P.hp/P.max*100)+'%';$('pHpN').textContent=Math.max(0,Math.ceil(P.hp))+(P.shield?` (+${P.shield})`:'');
@@ -885,7 +943,8 @@ function hud(){const e=ENS.length>1?null:ENS[0];
   document.querySelectorAll('[data-k="void"]').forEach(b=>{b.classList.toggle('ready',P.void>=40);b.classList.toggle('off',P.void<40)});
   const cdMain=P[skillCdKey(mode)]||0;
   document.querySelectorAll('[data-k="skill"]').forEach(b=>{b.classList.toggle('off',cdMain>0);const c=b.querySelector('.cd');if(c)c.textContent=cdMain>0?Math.ceil(cdMain):'';const n=b.querySelector('b');if(n)n.textContent=b.id==='tE'?skName.split(/[ ·]+/).pop():skName});
-  document.querySelectorAll('[data-k="ult"]').forEach(b=>{b.classList.toggle('ready',P.ult>=100);b.classList.toggle('off',P.ult<100);b.style.setProperty('--u',P.ult)});
+  const uk=ultKind(),uName=uk==='void'&&linkMax()&&!DEF.phases&&!archeHeld()?'아르케 해방':ULT[uk].btn;
+  document.querySelectorAll('[data-k="ult"]').forEach(b=>{const n=b.querySelector('b');if(n)n.textContent=b.id==='tR'?(uk==='void'?'궁극':uName.split(' ').pop()):uName;b.classList.toggle('ready',P.ult>=100);b.classList.toggle('off',P.ult<100);b.style.setProperty('--u',P.ult)});
   document.querySelectorAll('[data-k="swap"] b').forEach(b=>b.textContent=WNAME[nextWeapon()])}
 // 매 프레임: 상호작용 안내, 화면 밖 보스 화살표, 미니맵
 let miniT=0;
