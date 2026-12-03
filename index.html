@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 액팅 소울 : 0 — index.html  v0.12.0 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
+<!-- 액팅 소울 : 0 — index.html  v0.12.1 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -234,6 +234,7 @@ body.pc .skills{display:flex}
 .sk.ult{width:92px;height:92px;border-radius:50%;background:conic-gradient(#ffd36a calc(var(--u,0)*1%),rgba(34,30,48,.94) 0);border-color:rgba(255,211,106,.6)}
 .sk.ult::before{content:"";position:absolute;inset:5px;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(58,48,30,.96),rgba(18,14,10,.96))}
 .sk.ult.ready{box-shadow:0 0 18px #ffd36a;border-color:#ffd36a}
+.sk.ult .uh{display:none;position:absolute;left:0;right:0;bottom:-18px;text-align:center;font-style:normal;font-size:10.5px;color:#cdb6ff;white-space:nowrap;z-index:2}#act.canarche .sk.ult .uh{display:block}#act.rhold .sk.ult{transform:scale(.94);box-shadow:0 0 26px #b48cff}
 .keys{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:12px;color:rgba(201,197,214,.62);pointer-events:none;display:none;white-space:nowrap;text-shadow:0 1px 3px #000}
 body.pc .keys{display:block}
 /* 휴대폰: 조이스틱 · 버튼 */
@@ -432,7 +433,7 @@ body.pc .spr.spirit{height:30%}
       <div class="sk" data-k="swap"><b>테로르</b><span class="kb">X</span></div>
       <div class="sk" data-k="void"><b>공허의 시야</b><span class="kb">Q</span></div>
       <div class="sk" data-k="skill"><b>논리 절단</b><i class="cd"></i><span class="kb">E</span></div>
-      <div class="sk ult" data-k="ult"><b>공허 개방</b><span class="kb">R</span></div>
+      <div class="sk ult" data-k="ult"><b>공허 개방</b><i class="uh">길게 · 아르케</i><span class="kb">R</span></div>
     </div>
     <div class="keys">좌클릭 공격 · 0.5초 길게 강공격 · Shift 회피(주황에 맞추면 흘려보내기) · 우클릭 대쉬 · Space 점프 · F 상호작용</div>
     <!-- 휴대폰용 버튼 -->
@@ -529,7 +530,7 @@ body.pc .spr.spirit{height:30%}
         <tr><td>Shift</td><td>회피 · 주황 공격에 맞춰 누르면 흘려보내기(반격)</td></tr>
         <tr><td>우클릭</td><td>대쉬</td></tr>
         <tr><td>Q · E</td><td>공허의 시야 · 시너지아 스킬</td></tr>
-        <tr><td>R</td><td>궁극기 「공허 개방」 (공명 100%)</td></tr>
+        <tr><td>R 짧게 · R 길게</td><td>궁극기 (공명 100%) — 짧게: 든 무기의 궁극기 (시너지아 · 공허의 파편 = 공허 개방, 에고웨폰 = 그 감정의 개방) · 길게: 아르케 해방 (링크 0~5 모두 이어졌을 때) · 아르케 상태에서는 「태초의 단절」</td></tr>
         <tr><td>X 짧게 · X 길게+1~9</td><td>무기 전환 — X 를 짧게 누르면 바로 옆 무기, 길게 누르면 번호 선택 모드(누른 채 숫자 키로 그 번호의 무기로 바로 전환, 숫자 없이 떼면 그대로) · Tab · 숫자 키만 눌러도 됨</td></tr>
         <tr><td>Space</td><td>점프 · 공중에서 좌클릭 = 점프 공격 · Ctrl+좌클릭 = 점프 강공격</td></tr>
         <tr><td>F</td><td>상호작용 (아이템 줍기 · 단죄)</td></tr>
@@ -567,7 +568,7 @@ body.pc .spr.spirit{height:30%}
       <button class="tbtn" id="tUpd" style="font-size:15px;font-weight:400">업데이트 기록</button>
     </div>
     <div id="verWarn"></div>
-    <div class="ver"><span id="verNo">v0.12.0</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 제 0막 ~ 제 2막 에필로그</div>
+    <div class="ver"><span id="verNo">v0.12.1</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 제 0막 ~ 제 2막 에필로그</div>
   </div>
 
   <div id="end" class="layer">
@@ -591,7 +592,7 @@ body.pc .spr.spirit{height:30%}
 <script>
 'use strict';
 /* ═══════════ 파일 확인 · 오류 표시 ═══════════ */
-const GAME_VERSION='0.12.0';
+const GAME_VERSION='0.12.1';
 const REQUIRED_FILES=['engine.js','effects.js','weapons.js','avatars.js','stages.js','assets.js','action.js'];
 function showError(msg){const b=document.getElementById('errBox');if(!b)return;b.textContent='오류 — '+msg;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),15000)}
 addEventListener('error',e=>{const f=(e.filename||'').split('/').pop();showError((e.message||'알 수 없는 오류')+(f?`\n파일: ${f} ${e.lineno||''}줄`:''))});

@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.12.0
+/* 액팅 소울 : 0 — action.js  v0.12.1
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.12.0';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.12.1';
 
 (function(){
 'use strict';
@@ -154,12 +154,17 @@ function setupInput(){
   act.addEventListener('contextmenu',e=>e.preventDefault());
   addEventListener('mousemove',e=>{if(!S.running||S.paused||!isPC())return;if(document.pointerLockElement===cv||e.buttons===0)turn(e.movementX||0,e.movementY||0)});
   document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&S.running&&!S.paused&&!S.selfUnlock&&!S.ending&&window.Settings)Settings.open()});
+  // R(궁극기): 짧게(0.35초 안에 뗌) = 든 무기의 궁극기, 길게 = 아르케 해방 (링크 0~5 모두 이어졌을 때). 아르케 상태에서는 길게·짧게 모두 아르케 궁극기
+  const RK={held:false,fired:false,tm:0};
+  const rDown=()=>{if(RK.held)return;RK.held=true;RK.fired=false;clearTimeout(RK.tm);$('act').classList.add('rhold');RK.tm=setTimeout(()=>{if(RK.held&&!RK.fired){RK.fired=true;$('act').classList.remove('rhold');press('ultHold')}},350)};
+  const rUp=()=>{if(!RK.held)return;RK.held=false;clearTimeout(RK.tm);$('act').classList.remove('rhold');if(!RK.fired&&S.running&&!S.paused&&!mapOpen())press('ult')};
   // 휴대폰 버튼
   document.querySelectorAll('#act [data-k]').forEach(b=>{const k=b.dataset.k;
+    if(k==='ult'){b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rDown()});b.addEventListener('pointerup',e=>{e.preventDefault();rUp()});b.addEventListener('pointercancel',()=>{RK.held=false;clearTimeout(RK.tm);$('act').classList.remove('rhold')});return}
     if(k==='atk'){b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();atkPress()});b.addEventListener('pointerup',e=>{e.preventDefault();atkRelease()});b.addEventListener('pointercancel',atkRelease);return}
     b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(k==='map')return openMap();if(k==='esc')return window.Settings&&Settings.open();press(k)})});
   // 키보드
-  const map={shift:'dodge',q:'void',e:'skill',r:'ult',tab:'swap',' ':'jump',f:'interact'};
+  const map={shift:'dodge',q:'void',e:'skill',tab:'swap',' ':'jump',f:'interact'};
   // X: 짧게(0.25초 안에 떼면) 누르면 바로 옆 무기로. 길게 누르면 번호 선택 모드 — 누른 채 숫자(1~9)로 그 무기로 바로 바꾼다.
   //    번호 선택 모드에서 숫자 없이 떼면 무기는 그대로.
   const XK={held:false,long:false,tm:0};
@@ -172,10 +177,12 @@ function setupInput(){
     if(k==='x'){XK.held=true;XK.long=false;clearTimeout(XK.tm);XK.tm=setTimeout(()=>{if(XK.held){XK.long=true;$('act').classList.add('xhold')}},250);return}
     if(dg){if(XK.held){XK.long=true;$('act').classList.add('xhold')}selectWeapon(+dg[1]-1);return}
     if(k==='p'&&DEF&&DEF.practice){window.dispatchEvent(new CustomEvent('as-practice'));return}
+    if(k==='r'){rDown();return}
     if(map[k])press(map[k])});
   addEventListener('keyup',e=>{const k=e.key.toLowerCase();IN.keys[k]=0;
-    if(k==='x'&&XK.held){const lg=XK.long;xEnd();if(!lg&&S.running&&!S.paused&&!mapOpen())press('swap')}});
-  addEventListener('blur',()=>{IN.keys={};atkRelease();xEnd()});
+    if(k==='x'&&XK.held){const lg=XK.long;xEnd();if(!lg&&S.running&&!S.paused&&!mapOpen())press('swap')}
+    if(k==='r')rUp()});
+  addEventListener('blur',()=>{IN.keys={};atkRelease();xEnd();RK.held=false;clearTimeout(RK.tm);$('act').classList.remove('rhold')});
   // 무기 줄을 누르면(휴대폰 터치 포함) 그 무기로 바로 전환
   $('wpnRow')&&$('wpnRow').addEventListener('pointerdown',e=>{const sp=e.target.closest('[data-i]');if(!sp||!S.running||S.paused)return;e.preventDefault();e.stopPropagation();selectWeapon(+sp.dataset.i)});
 }
@@ -391,6 +398,7 @@ const SKILL={
 const ULT={void:{name:'궁극기 · 공허 개방',btn:'공허 개방'},
   ter:{name:'공포 개방 · 악몽의 군세',btn:'악몽의 군세'},ign:{name:'분노 개방 · 분노의 대폭발',btn:'대폭발'},
   gel:{name:'슬픔 개방 · 눈물의 빙하',btn:'눈물의 빙하'},lum:{name:'기쁨 개방 · 환희의 성광',btn:'환희의 성광'},ven:{name:'교만 개방 · 천공 폭풍',btn:'천공 폭풍'}};
+ULT.arche={name:'아르케 · 태초의 단절',btn:'태초의 단절'};
 const ultKind=()=>isEgo()&&ULT[P.weapon]?P.weapon:'void';
 /* ── 에고웨폰: 이든이 포획한 바디움(마검)의 사념 ─────────────────────
    바디움 다섯 — 분노 이그니스 · 두려움 테로르 · 슬픔 젤리다 · 기쁨 루미나스 · 교만 벤투스.
@@ -518,20 +526,43 @@ function doSkill(){if(!canAct()||!grounded())return;const mode=skillMode(),key=s
   P.state='atk';P.t=0;P.atkDur=.42;P.hitDone=true;P.combo=0;P.lunge=0;P.heavyAtk=false;
   hud()}
 // 궁극기(R): 공명 게이지 100 소모
-function doUlt(){if(P.ult<100||!canAct()||!grounded())return;P.ult=0;P.state='ult';P.t=0;P.ultHit=false;aimFace();
+function doUlt(hold){if(P.ult<100||!canAct()||!grounded())return;
+  const inArche=archeOn();
+  // 길게: 아르케 해방 — 조건이 안 되면 게이지를 쓰지 않는다
+  if(hold&&!inArche){
+    if(DEF.phases){callout('아직 아르케를 현현할 수 없다 — 3페이즈에서 깨어난다','vio');return}
+    if(!linkMax()){callout('링크 0~5가 모두 이어져야 아르케를 해방할 수 있다','vio');return}}
+  P.ult=0;P.state='ult';P.t=0;P.ultHit=false;aimFace();
   if(tut&&tut.step===7)tut.ulted=1;sfx('judge');slow(.9,.35);vfx();
+  if(inArche){P.ultKind='arche';callout(ULT.arche.name,'vio');burst('void',1.8);FX.spawn('beam',{x:P.x,z:P.z,col:[.8,.6,1],life:.9});FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.6,life:.6,col:[.8,.65,1]});hud();return}
+  if(hold){P.ultKind='void';P.arche=ARCHE.dur;P.weapon='syn';edenWeapons();callout('공허 개방 · 아르케 해방','vio');burst('void',1.6);
+    FX.spawn('beam',{x:P.x,z:P.z,col:[.75,.6,1],life:1});
+    if(!S.archeTip){S.archeTip=1;tip(ctx.partner==='A'?'“링크가 전부 이어졌어. 아르케… 이게 네 진짜 검이야.”':'“주인, 고리가 다 이어졌어! 아르케야!”')}
+    FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.4,life:.6,col:[.6,.45,1]});hud();return}
   P.ultKind=ultKind();
   if(P.ultKind!=='void'){const U=ULT[P.ultKind],E=EGO[P.ultKind];callout(U.name,'vio');burst(E.dom,1.6);FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.4,life:.6,col:E.col});hud();return}
-  if(linkMax()&&!DEF.phases&&!archeHeld()){P.arche=ARCHE.dur;P.weapon='syn';edenWeapons();callout('공허 개방 · 아르케 해방','vio');burst('void',1.6);
-    FX.spawn('beam',{x:P.x,z:P.z,col:[.75,.6,1],life:1});
-    if(!S.archeTip){S.archeTip=1;tip(ctx.partner==='A'?'“링크가 전부 이어졌어. 아르케… 이게 네 진짜 검이야.”':'“주인, 고리가 다 이어졌어! 아르케야!”')}}
-  else{callout('궁극기 · 공허 개방','vio');burst('void',1.1)}
+  callout(ULT.void.name,'vio');burst('void',1.1);
   FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1.4,life:.6,col:[.6,.45,1]});hud()}
-function ultHit(){P.ultHit=true;if(P.ultKind&&P.ultKind!=='void'){EMO_ULT[P.ultKind]();return}FX.spawn('ring',{x:P.x,z:P.z,size:1.5,grow:4.5,life:.8,col:[.6,.45,1]});FX.spawn('beam',{x:P.x,z:P.z,col:[.55,.4,1],life:.8});
+function ultHit(){P.ultHit=true;if(P.ultKind==='arche'){archeUlt();return}if(P.ultKind&&P.ultKind!=='void'){EMO_ULT[P.ultKind]();return}FX.spawn('ring',{x:P.x,z:P.z,size:1.5,grow:4.5,life:.8,col:[.6,.45,1]});FX.spawn('beam',{x:P.x,z:P.z,col:[.55,.4,1],life:.8});
   FX.spawn('spark',{x:P.x,y:.5,z:P.z,n:24,col:[.75,.6,1],speed:8});shake(.45);sfx('heavy');
   if(fuseOn())coresInRadius(FUSE.ultR,true);else fuseVoidTrigger();
   for(const e of alive()){if(e.lock||Math.hypot(e.x-P.x,e.z-P.z)>7.5)continue;e.stacks=0;S.tele=S.tele.filter(t=>t.e!==e);e.att=null;e.state='stun';e.stun=2.5;
     if(curId==='phobia'){e.barrier=0;e.brokenT=6}hitEnemy(e,60,{pierce:1,noCrit:1})}}
+/* ── 아르케 궁극기 · 태초의 단절 ── 아르케 상태(해방 중이거나 3페이즈)에서 R.
+   공간을 가른다: 앞으로 14m · 폭 3m 공간 절단 50 → 갈라진 틈이 0.4초마다 세 번 무너지며 주변 3.5m를 빨아들인다 15 × 3 → 틈이 닫히며 40.
+   공허이므로 흡융 핵을 지우고(길 위 + 주변 7.5m) 흡융 낙인을 깨울 수 있다 */
+function archeUlt(){const fx=Math.sin(P.face),fz=Math.cos(P.face),sx=P.x,sz=P.z,L=14,W=1.5;
+  const inLine=(x,z,w)=>{const dx=x-sx,dz=z-sz,al=dx*fx+dz*fz;return al>-.8&&al<L&&Math.abs(dx*fz-dz*fx)<w};
+  for(let t=0;t<=L;t+=.6)FX.spawn('glow',{x:sx+fx*t,y:1.1,z:sz+fz*t,size:1.6,col:[.7,.45,1],life:1.6});
+  FX.spawn('slash',{x:sx+fx*3,y:1.2,z:sz+fz*3,yaw:P.face,roll:Math.PI/2,dir:1,r:6,col:[.85,.7,1],life:.4});
+  for(let t=2;t<=L;t+=4)FX.spawn('beam',{x:sx+fx*t,z:sz+fz*t,col:[.6,.35,1],life:.6});shake(.55);sfx('heavy');
+  for(const e of alive())if(inLine(e.x,e.z,W)){hitEnemy(e,50,{weapon:'syn',pierce:1,noCrit:1,stagger:true});e.stacks=0;if(curId==='phobia'&&e.barrier){e.barrier=0;e.brokenT=6}}
+  if(fuseOn()){for(const c of S.fuse.cores)if(!c.dead&&inLine(c.x,c.z,W+.5)){coreBreak(c,true);if(!fuseOn())break}if(fuseOn())coresInRadius(FUSE.ultR,true)}else fuseVoidTrigger();
+  for(let i=0;i<3;i++)later(.4+i*.4,()=>{for(let t=1;t<=L;t+=2.5)FX.spawn('ring',{x:sx+fx*t,z:sz+fz*t,size:1.8,grow:-1.5,life:.35,col:[.55,.3,1]});sfx('void');shake(.18);
+    for(const e of alive()){const dx=e.x-sx,dz=e.z-sz,al=Math.max(0,Math.min(L,dx*fx+dz*fz)),px=sx+fx*al,pz=sz+fz*al,d=Math.hypot(e.x-px,e.z-pz);
+      if(d<=3.5){if(!e.lock&&d>.4){e.x+=(px-e.x)/d*Math.min(.8,d);e.z+=(pz-e.z)/d*Math.min(.8,d)}hitEnemy(e,15,{weapon:'syn',noCrit:1})}}});
+  later(1.7,()=>{FX.spawn('beam',{x:sx+fx*L*.5,z:sz+fz*L*.5,col:[.9,.8,1],life:.6});for(let t=0;t<=L;t+=1)FX.spawn('spark',{x:sx+fx*t,y:1,z:sz+fz*t,n:3,col:[.8,.65,1],speed:5});shake(.5);sfx('judge');
+    for(const e of alive())if(inLine(e.x,e.z,2.2))hitEnemy(e,40,{weapon:'syn',pierce:1,noCrit:1,stagger:true})})}
 /* ── 감정 개방 (에고웨폰 궁극기) ── 포비아 장막은 어느 개방으로도 깨진다 */
 function ultCommon(e){if(curId==='phobia'&&e.barrier){e.barrier=0;e.brokenT=6}}
 const EMO_ULT={
@@ -795,7 +826,7 @@ function update(dt){
   const qq=Object.assign({},q,IN.q);IN.q={};
   if(qq.atk)doAttack();if(qq.heavy)doHeavy();if(qq.dodge)doDodge();if(qq.dash)doDash();if(qq.jump)doJump();
   if(qq.plunge)doPlunge(false);if(qq.plungeH)doPlunge(true);
-  if(qq.void)doVoid();if(qq.skill)doSkill();if(qq.ult)doUlt();if(qq.swap)doSwap();if(qq.interact)doInteract();
+  if(qq.void)doVoid();if(qq.skill)doSkill();if(qq.ult)doUlt(false);if(qq.ultHold)doUlt(true);if(qq.swap)doSwap();if(qq.interact)doInteract();
   // 타이머
   P.iframe=Math.max(0,P.iframe-dt);P.dodgeCd=Math.max(0,P.dodgeCd-dt);P.dashCd=Math.max(0,P.dashCd-dt);P.skillCd=Math.max(0,P.skillCd-dt);P.cdA=Math.max(0,P.cdA-dt);P.cdV=Math.max(0,(P.cdV||0)-dt);P.cdB=Math.max(0,P.cdB-dt);P.cdX=Math.max(0,P.cdX-dt);for(const k in EGO){const c='cd_'+k;if(P[c]>0)P[c]=Math.max(0,P[c]-dt)}P.flash=Math.max(0,P.flash-dt);
   if(P.arche>0){P.arche-=dt;if(P.arche<=0){P.arche=0;edenWeapons();callout('아르케 해방 종료','');FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1,life:.5,col:[.7,.6,1]});hud()}}
@@ -943,7 +974,7 @@ function hud(){const e=ENS.length>1?null:ENS[0];
   document.querySelectorAll('[data-k="void"]').forEach(b=>{b.classList.toggle('ready',P.void>=40);b.classList.toggle('off',P.void<40)});
   const cdMain=P[skillCdKey(mode)]||0;
   document.querySelectorAll('[data-k="skill"]').forEach(b=>{b.classList.toggle('off',cdMain>0);const c=b.querySelector('.cd');if(c)c.textContent=cdMain>0?Math.ceil(cdMain):'';const n=b.querySelector('b');if(n)n.textContent=b.id==='tE'?skName.split(/[ ·]+/).pop():skName});
-  const uk=ultKind(),uName=uk==='void'&&linkMax()&&!DEF.phases&&!archeHeld()?'아르케 해방':ULT[uk].btn;
+  const inA=archeOn(),uk=inA?'arche':ultKind(),uName=ULT[uk].btn,canA=!inA&&linkMax()&&!DEF.phases;$('act').classList.toggle('canarche',canA);
   document.querySelectorAll('[data-k="ult"]').forEach(b=>{const n=b.querySelector('b');if(n)n.textContent=b.id==='tR'?(uk==='void'?'궁극':uName.split(' ').pop()):uName;b.classList.toggle('ready',P.ult>=100);b.classList.toggle('off',P.ult<100);b.style.setProperty('--u',P.ult)});
   document.querySelectorAll('[data-k="swap"] b').forEach(b=>b.textContent=WNAME[nextWeapon()])}
 // 매 프레임: 상호작용 안내, 화면 밖 보스 화살표, 미니맵
@@ -1051,7 +1082,7 @@ function bot(q){const mode=tut?'smart':window.__AS_BOT;
     if(!DEF.noJudge&&!DEF.tutorial&&e.hp<=e.max*(DEF.judgeAt||.25)){q._wx=dx/d;q._wz=dz/d;return}
     for(const t of S.tele){const a=t.a,en=t.e;if(!en.att)continue;const rem=a.wind-en.t;
       if(inShape(en,a,P.x,P.z,.6)&&rem<.22&&rem>0){let ax,az;if(a.shape==='circle'){ax=P.x-a._cx;az=P.z-a._cz}else{ax=-en.dir[1];az=en.dir[0]}const l=Math.hypot(ax,az)||1;q._wx=ax/l;q._wz=az/l;q.dodge=1;return}}
-    if(P.ult>=100&&d<4)q.ult=1;
+    if(P.ult>=100&&d<4){if(linkMax()&&!DEF.phases&&!archeOn())q.ultHold=1;else q.ult=1}
     if(P.void>=40&&(e.stacks>=2||e.barrier))q.void=1;
     if(P[skillCdKey(skillMode())]<=0&&d<3)q.skill=1;
     if(curId==='phobia'&&isEgo())q.swap=1;
