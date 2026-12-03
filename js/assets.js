@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — assets.js  v0.9.6
+/* 액팅 소울 : 0 — assets.js  v0.11.0
    이미지 목록. 「자료실」(타이틀 화면)과 스토리·전투 연출이 이 목록을 씁니다.
    새 이미지를 넣을 때: img/<분류>/<id>.webp 로 저장하고 아래 해당 분류에 한 줄 추가하면 자료실에 나타납니다.
      chars   인물 (전신)          img/chars/
@@ -7,7 +7,7 @@
      emblems 감정 문장 · 결정     img/emblems/
      logos   파레스 · 무기 문장   img/logos/
    demo:1 은 제 0막~2막 체험판에 나오는 것(자료실에서 「체험판 등장」 표시). */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['assets.js']='0.9.6';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['assets.js']='0.11.0';
 window.ASSETS={
   labels:{chars:'인물',unitas:'감정의 우니타스',weapons:'무기',emblems:'감정 문장 · 결정',logos:'문장'},
   // 팀 이름·감정 문장. 이름이 정해지면 아래 name 만 바꾸면 됩니다.
@@ -87,12 +87,12 @@ window.ASSETS={
     {id:'s2_agent_f2',name:'대행자 여 (시즌 2) · 2'}
   ],
   weapons:[
-    {id:'unknown_holy',name:'금빛 성검 (이름 확인 필요)'},
-    {id:'unknown_jade',name:'초록 번개 곡도 (이름 확인 필요)'},
-    {id:'unknown_crimson',name:'붉은 대검 (이름 확인 필요)'},
-    {id:'unknown_frost',name:'얼음 쌍검 (이름 확인 필요)'},
+    {id:'unknown_holy',name:'루미나스 (추정)'},
+    {id:'unknown_jade',name:'벤투스 (추정)'},
+    {id:'unknown_crimson',name:'이그니스 (추정)'},
+    {id:'unknown_frost',name:'젤리다 (추정)'},
     {id:'unknown_fist',name:'주먹 장식 흑도 (이름 확인 필요)'},
-    {id:'unknown_violet',name:'보라 흑도 (이름 확인 필요)'},
+    {id:'unknown_violet',name:'테로르 (추정)',demo:1},
     {id:'voidshade_great',name:'공허의 파편 · 보이드셰이드 (대검)',demo:1},
     {id:'voidshade_sword',name:'공허의 파편 · 보이드셰이드 (직검)',demo:1},
     {id:'sensus',name:'센수스',demo:1},

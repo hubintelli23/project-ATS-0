@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — stages.js  v0.9.6
+/* 액팅 소울 : 0 — stages.js  v0.11.0
    배경(전투 무대): 바닥, 소품, 먼 배경, 조명, 안개, 떠다니는 입자
 
    ■ 배경을 바꾸거나 추가하는 법
@@ -8,7 +8,7 @@
        amb     : 떠다니는 입자 { col 색, up: true=위로 / false=아래로 }
        props(r, add) : 소품 배치. add(도형, x, z, {y, rot:[x,y,z], s:[x,y,z], c, e}) 로 놓는다.
        far(r, add)   : 경기장 밖 먼 배경 (안개에 묻히는 실루엣) */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['stages.js']='0.9.6';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['stages.js']='0.11.0';
 
 (function(){
 'use strict';
@@ -57,6 +57,9 @@ const DOMAINS={
   fuse:{fog:[.13,.07,.05],lightC:[1.05,.86,.8],rim:[1,.6,.3],gl:[.45,.75,1],amb:[1,.6,.3]},
   sentia:{fog:[.03,.07,.1],lightC:[.85,.98,1.1],rim:[.55,.9,1],gl:[.5,.85,1],amb:[.6,.9,1]},
   sensus:{fog:[.12,.05,.02],lightC:[1.1,.9,.8],rim:[1,.6,.3],gl:[1,.55,.25],amb:[1,.6,.3]},
+  anger:{fog:[.13,.03,.01],lightC:[1.15,.8,.6],rim:[1,.45,.15],gl:[1,.4,.1],amb:[1,.5,.2]},
+  sorrow:{fog:[.02,.06,.11],lightC:[.8,.95,1.15],rim:[.6,.85,1],gl:[.5,.8,1],amb:[.7,.9,1]},
+  pride:{fog:[.02,.08,.04],lightC:[.9,1.1,.9],rim:[.6,1,.7],gl:[.5,1,.6],amb:[.7,1,.75]},
   fear:{fog:[.09,0,.06],lightC:[.95,.7,.88],rim:[.95,.25,.6],gl:[.8,.2,.6],amb:[.95,.3,.6]},
   gold:{fog:[.12,.09,.02],lightC:[1.1,1,.8],rim:[1,.85,.4],gl:[1,.8,.3],amb:[1,.85,.4]}};
 let domK=0,domC=null;

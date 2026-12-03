@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.9.6
+/* 액팅 소울 : 0 — action.js  v0.11.0
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.9.6';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.11.0';
 
 (function(){
 'use strict';
@@ -37,13 +37,20 @@ const SET=()=>window.Settings?Settings.get():{sens:1,shake:1,invertY:false,assis
 
 /* ═══════════════ 상태 ═══════════════ */
 const S={running:false,paused:false,tele:[],items:[]};
+/* ── 연습장 ── 허수아비 한 기. 체력이 10% 아래로 내려가면 다시 차오른다. P 키(휴대폰은 ⚙ 버튼)로 연습장 창 */
+const PR={noCd:false,freeRes:true,god:true,atk:false,arche:false,log:[]};
+const opt=k=>!!((window.Master&&Master.on&&Master.opts[k])||(DEF&&DEF.practice&&PR[k]));
 let P,ENS,DEF,ctx,TS=1,hitstop=0,slowT=0,shakeT=0,curId,resolveFn,tut=null,cine=null,lastT=0;
-const ICON={nesis:'img/chars/nesis_executor.webp',sentia:'img/ic_sentia.webp',sensus:'img/ic_sensus.webp',kardo:'img/kardo.webp',phobia:'img/phobia.webp'};
+const ICON={eden:'img/eden.webp',nesis:'img/chars/nesis_executor.webp',sentia:'img/ic_sentia.webp',sensus:'img/ic_sensus.webp',kardo:'img/kardo.webp',phobia:'img/phobia.webp'};
 
 /* ═══════════════ 적 정의 ═══════════════ */
 // mo: 동작 이름(avatars.js), shape: circle(r) / cone(range, ang) / line(len, w)
 // parry: 주황(회피 타이밍에 흘려보내기 가능), 없으면 빨강(피해야 함). circle·line 은 점프로 넘을 수 있다.
 const DEFS={
+  practice:{name:'수련용 허수아비',sub:'연습장 · 대장간 뒤뜰',tex:'fallen',H:1.5,hp:3000,speed:2.0,pref:1.8,gap:1.6,stage:'forge',practice:1,noJudge:1,
+    atks:{poke:{mo:'stab',n:'찌르기 (주황 — 흘려보내기 연습)',wind:.8,shape:'cone',range:2.4,ang:80,dmg:6,rec:.8,parry:1},
+          slam:{mo:'V',n:'내려찍기 (빨강 — 회피 연습)',wind:1.1,shape:'circle',r:2.6,dmg:8,rec:1}},
+    pick(e,d){if(!PR.atk)return null;return d<3?(Math.random()<.55?'poke':'slam'):null}},
   kardo:{name:'카르도',sub:'스승 · 대장간 뒤뜰 대련',tex:'kardo',H:2.05,hp:120,speed:2.2,pref:2.0,gap:1.1,stage:'forge',tutorial:1,
     atks:{jab:{mo:'stab',n:'찌르기',wind:.65,shape:'cone',range:2.7,ang:70,dmg:6,rec:.6,parry:1},
           heavy:{mo:'V',n:'내려치기',wind:1.15,shape:'cone',range:2.9,ang:90,dmg:15,rec:1,parry:1,heavy:1},
@@ -89,13 +96,20 @@ const DEFS={
 const FUSE={forms:[{kind:'cores',at:.55,limit:12},{kind:'brand',at:.35,limit:15,onVoid:1}],omen:2.2,gap:35,
   cores:4,coreHp:45,radius:6.6,voidR:5,ultR:7.5,pull:[.8,2.3],orbCd:.35,
   brandStacks:4,brandMax:5,brandVoidR:6,brandVoidUses:1,feint:.25,stun:6,vuln:1.5};
-DEFS.nesis={name:'네시스',sub:'집행자 · 흡융',tex:'nesis',H:1.9,hp:1000,speed:3.0,pref:2.4,gap:.7,stage:'shrine',fuse:1,
+DEFS.nesis={name:'네시스',sub:'집행자 · 흡융',tex:'nesis',H:1.9,hp:1000,speed:3.0,pref:2.4,gap:.7,stage:'shrine',fuse:1,phases:[.7,.4],judgeAt:.1,
   atks:{cut:{mo:'H1',n:'흡융 베기',wind:.7,shape:'cone',range:3.0,ang:110,dmg:15,rec:.6,parry:1},
         orb:{mo:'cast',n:'흡융탄',wind:.9,shape:'circle',r:2.2,dmg:14,rec:.4,atPlayer:1},
         lance:{mo:'stab',n:'역류 관통',wind:.85,shape:'line',len:8,w:1.4,dmg:18,rec:.7,heavy:1},
         chain:{mo:'H2',n:'흡융 사슬',wind:.8,shape:'line',len:7,w:1.6,dmg:12,rec:.4,parry:1},
-        snare:{mo:'H1',n:'흡융 올가미',wind:.8,shape:'line',len:7,w:1.8,dmg:16,rec:.45}},
-  pick(e,d){if(S.omen)return null;if(fuseOn())return S.fuse.kind==='brand'?(d<7.5?(Math.random()<FUSE.feint?'snare':'chain'):null):(e.cool<=0?'orb':null);const r=Math.random();if(d>4.2)return r<.55?'orb':'lance';return r<.5?'cut':r<.75?'lance':'orb'}};
+        snare:{mo:'H1',n:'흡융 올가미',wind:.8,shape:'line',len:7,w:1.8,dmg:16,rec:.45},
+        // 3페이즈 — 아나비오시
+        abCut:{mo:'H2',n:'아나비오시 · 재생의 참격',wind:.6,shape:'cone',range:3.5,ang:150,dmg:18,rec:.45,parry:1},
+        abRift:{mo:'V',n:'아나비오시 · 공간 절개',wind:.9,shape:'line',len:12,w:1.6,dmg:22,rec:.6,heavy:1},
+        abNova:{mo:'spin',n:'아나비오시 · 소생의 파동',wind:1.1,shape:'circle',r:4.4,dmg:24,rec:.8,heavy:1},
+        abFall:{mo:'V',n:'아나비오시 · 천공 낙하',wind:1.0,shape:'circle',r:2.8,dmg:20,rec:.7,leap:1},
+        abStorm:{mo:'cast',n:'아나비오시 · 번개 낙인',wind:.75,shape:'circle',r:2.4,dmg:16,rec:.35,atPlayer:1}},
+  pick(e,d){if(S.omen||S.shift)return null;if(fuseOn())return S.fuse.kind==='brand'?(d<7.5?(Math.random()<FUSE.feint?'snare':'chain'):null):(e.cool<=0?'orb':null);const r=Math.random();
+    if(S.phase>=3){if(e.flags.combo){e.flags.combo=0;return 'abStorm'}if(d>5.5)return r<.4?'abFall':r<.75?'abRift':(e.flags.combo=1,'abStorm');if(d<3)return r<.45?'abCut':r<.75?'abNova':'abRift';return r<.35?'abCut':r<.6?'abRift':r<.8?'abFall':'abNova'}if(d>4.2)return r<.55?'orb':'lance';return r<.5?'cut':r<.75?'lance':'orb'}};
 /* ── 링크 시스템 ────────────────────────────────────────────────
    이든이 연결한 감정의 고리. 0번(공허 & 흡융)은 처음부터 연결되어 있고, 사념을 계승할 때마다 하나씩 이어진다.
    여섯 고리가 모두 이어지면(링크 최대) 궁극기 「공허 개방」이 「아르케 해방」으로 바뀐다.
@@ -146,13 +160,22 @@ function setupInput(){
     b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(k==='map')return openMap();if(k==='esc')return window.Settings&&Settings.open();press(k)})});
   // 키보드
   const map={shift:'dodge',q:'void',e:'skill',r:'ult',tab:'swap',' ':'jump',f:'interact'};
+  // X: 짧게 누르면 다음 무기, X 를 누른 채 숫자(1~9)를 누르면 그 무기로 바로 바꾼다
+  const XK={held:false,combo:false};const xEnd=()=>{XK.held=false;$('act').classList.remove('xhold')};
   addEventListener('keydown',e=>{if(!S.running)return;const k=e.key.toLowerCase();if(k==='tab'||k===' ')e.preventDefault();
     if(e.repeat)return;IN.keys[k]=1;if(window.Settings&&Settings.isOpen())return;if(S.paused&&k!=='m')return;
     if(k==='m'){mapOpen()?closeMap():openMap();return}
     if(mapOpen())return;
+    const dg=/^Digit([1-9])$/.exec(e.code||'')||/^Numpad([1-9])$/.exec(e.code||'');
+    if(k==='x'){XK.held=true;XK.combo=false;$('act').classList.add('xhold');return}
+    if(dg){selectWeapon(+dg[1]-1);if(XK.held)XK.combo=true;return}
+    if(k==='p'&&DEF&&DEF.practice){window.dispatchEvent(new CustomEvent('as-practice'));return}
     if(map[k])press(map[k])});
-  addEventListener('keyup',e=>{IN.keys[e.key.toLowerCase()]=0});
-  addEventListener('blur',()=>{IN.keys={};atkRelease()});
+  addEventListener('keyup',e=>{const k=e.key.toLowerCase();IN.keys[k]=0;
+    if(k==='x'&&XK.held){const c=XK.combo;xEnd();if(!c&&S.running&&!S.paused&&!mapOpen())press('swap')}});
+  addEventListener('blur',()=>{IN.keys={};atkRelease();xEnd()});
+  // 무기 줄을 누르면(휴대폰 터치 포함) 그 무기로 바로 전환
+  $('wpnRow')&&$('wpnRow').addEventListener('pointerdown',e=>{const sp=e.target.closest('[data-i]');if(!sp||!S.running||S.paused)return;e.preventDefault();e.stopPropagation();selectWeapon(+sp.dataset.i)});
 }
 function turn(dx,dy){const s=SET();CAM.yaw-=dx*.0028*s.sens;CAM.pitch=clamp(CAM.pitch+dy*.0024*s.sens*(s.invertY?-1:1),-.2,.95);CAM.lookT=0}
 
@@ -163,15 +186,15 @@ const sfx=t=>window.SFX&&SFX.play(t);
 function start(id){curId=id;DEF=DEFS[id];const st=Stages.build(DEF.stage);FX.clear();
   $('bg').className='layer bg-'+st.sky;
   P={x:0,y:0,vy:0,z:5,hp:100,max:100,void:id==='kardo'?0:20,sync:0,ult:id==='kardo'?0:30,weapon:'syn',state:'idle',t:0,combo:0,buf:0,iframe:0,dodgeCd:0,dashCd:0,parryT:0,
-     arche:0,resonT:0,cdA:0,cdB:0,cdX:0,sister:ctx.partner==='A'?'sentia':'sensus',fear:0,immune:false,shield:0,crit:0,skillCd:0,bind:0,flash:0,face:Math.PI,hitDone:false,lastDodge:-9,moved:0,jumps:0,rig:Avatars.create('eden')};
+     arche:0,resonT:0,cdA:0,cdB:0,cdX:0,sister:DEFS[id].phases?'void':DEFS[id].practice?'sentia':(ctx.partner==='A'?'sentia':'sensus'),look:false,cdV:0,fear:0,immune:false,shield:0,crit:0,skillCd:0,bind:0,flash:0,face:Math.PI,hitDone:false,lastDodge:-9,moved:0,jumps:0,rig:Avatars.create('eden')};
   edenWeapons();
   ENS=[];const n=DEF.count||1;
   for(let i=0;i<n;i++){const a=n>1?(i-(n-1)/2)*.9:0;ENS.push({x:Math.sin(a)*5,z:-3-Math.cos(a)*2*(n>1?1:0),hp:DEF.hp,max:DEF.hp,state:'idle',t:0,cool:1.2+i*.6,stun:0,
     stacks:0,stackT:0,barrier:id==='phobia'?1:0,brokenT:0,flash:0,dir:[0,1],att:null,alpha:1,dead:false,flags:{},fed:0,yaw:0,moving:false,rig:Avatars.create(DEF.tex)})}
-  S.tele=[];S.items=[];S.hitQ=[];S.fuse=null;S.omen=null;S.fuseEndT=-1e9;S.deathMsg='';S.archeTip=0;DOM.k=0;DOM.kind='';DOM.burst=0;TS=1;hitstop=0;slowT=0;cine=null;IN.q={};IN.atkDown=false;
+  S.tele=[];S.items=[];S.hitQ=[];S.fuse=null;S.omen=null;S.fuseEndT=-1e9;S.deathMsg='';S.archeTip=0;S.phase=1;S.shift=0;if(DEF.practice){PR.arche=false;PR.log=[]}DOM.k=0;DOM.kind='';DOM.burst=0;TS=1;hitstop=0;slowT=0;cine=null;IN.q={};IN.atkDown=false;
   tut=DEF.tutorial?{step:0,hits:0,heavy:0,parried:0,dodged:0,plunged:0,voided:0,ulted:0,shown:-1}:null;
   CAM.yaw=0;CAM.pitch=.24;CAM.x=0;CAM.y=3;CAM.z=10;CAM.tx=0;CAM.ty=1.3;CAM.tz=5;CAM.lookT=9;
-  $('aName').textContent=DEF.name;$('aSub').textContent=DEF.sub;$('aJudgeMark').style.display=(DEF.noJudge||DEF.tutorial)?'none':'block';
+  $('aName').textContent=DEF.name;$('aSub').textContent=DEF.sub+(DEF.phases?' — 1페이즈':'');$('aJudgeMark').style.display=(DEF.noJudge||DEF.tutorial)?'none':'block';$('aJudgeMark').style.left=((DEF.judgeAt||.25)*100)+'%';
   const hasTer=ctx.flags.teror&&!DEF.tutorial;
   document.querySelectorAll('[data-k="swap"]').forEach(b=>b.style.display=ownedWeapons().length>1?'':'none');
   $('syncRow').style.display=hasTer?'':'none';
@@ -205,7 +228,7 @@ async function intro(){S.paused=true;await wait(300);await bossCard();
 async function say(n,t){S.paused=true;unlockPointer();IN.atkDown=false;await window.VN.say(n,t);IN.q={};S.paused=false}
 let tipT;
 function tip(text,who){who=who||(ctx.partner==='A'?'sentia':'sensus');$('atipImg').src=ICON[who];
-  $('atipName').textContent={sentia:'센티아',sensus:'센수스',kardo:'카르도',phobia:'포비아',nesis:'네시스'}[who];$('atipText').textContent=text;
+  $('atipName').textContent={eden:ctx.name||'이든',sentia:'센티아',sensus:'센수스',kardo:'카르도',phobia:'포비아',nesis:'네시스'}[who];$('atipText').textContent=text;
   $('atip').classList.add('on');clearTimeout(tipT);tipT=setTimeout(()=>$('atip').classList.remove('on'),4500)}
 function callout(text,cls){const c=$('acall');c.textContent=text;c.className='on '+(cls||'');clearTimeout(c._t);c._t=setTimeout(()=>c.className='',900)}
 function num(x,y,z,t,cls){const [sx,sy,ok]=E.project(x,y,z);if(!ok)return;const d=document.createElement('div');d.className='anum '+(cls||'');d.textContent=t;
@@ -229,7 +252,9 @@ const grounded=()=>P.y<=.001;
 function camFwd(){return[-Math.sin(CAM.yaw),-Math.cos(CAM.yaw)]}
 // 공격 방향: 가까운 적(6m) → 이동 방향 → 카메라 앞
 function aimFace(){const e=nearestCore(6)||nearest(6);if(e){P.face=Math.atan2(e.x-P.x,e.z-P.z);return e}if(Math.hypot(P.mx,P.mz)>.2)P.face=Math.atan2(P.mx,P.mz);else{const f=camFwd();P.face=Math.atan2(f[0],f[1])}return null}
-function edenWeapons(){const r=P.rig;if(P.arche>0){r.weaponR='arche';r.weaponL=null;return}if(P.weapon==='ter'){r.weaponR='ego_teror';r.weaponL=null}else{r.weaponR=P.sister;r.weaponL=null}}
+function edenWeapons(){const r=P.rig;edenLook();if(archeOn()){r.weaponR='arche';r.weaponL=null;return}if(isEgo()){r.weaponR=EGO[P.weapon].w;r.weaponL=null}else{r.weaponR=P.sister==='void'?'voidshade':P.sister;r.weaponL=null}}
+// 아르케 상태: 보라 눈 · 보라 머리카락 (등 뒤 헤일로는 렌더에서)
+function edenLook(){const on=archeOn();if(P.look===on)return;P.look=on;P.rig.recolor&&P.rig.recolor(on?{hair:[.42,.22,.72],eye:[.72,.45,1]}:null)}
 const ENEMY_TRAIL={nesis:[.55,.8,1],kardo:[.9,.8,.6],furor:[1,.45,.2],fallen:[.8,.3,.5],teror:[.7,.3,1],phobia:[.75,.55,1]};
 function gainUlt(v){P.ult=Math.min(100,P.ult+v)}
 
@@ -237,7 +262,7 @@ function gainUlt(v){P.ult=Math.min(100,P.ult+v)}
 // 기본 공격 4타. 4타째는 마무리 — 시너지아(센티아·센수스)·아르케: 360° 회전 베기 / 테로르: 내려찍기 (범위 +0.5m)
 const SYN={dmg:[6,7,8,13],time:[.28,.28,.32,.5],range:2.5,heavy:24,moves:['H1','H2','V','spin']};
 const TER={dmg:[14,16,19,28],time:[.46,.48,.5,.7],range:2.8,heavy:34,moves:['V','H1','H2','V']};
-const W_=()=>P.weapon==='ter'?TER:SYN;
+const W_=()=>isEgo()?(EGO[P.weapon].W||TER):SYN;
 function canAct(){return P.state==='idle'||P.state==='move'}
 function doAttack(){
   if(P.state==='atk'){P.buf=1;return}
@@ -257,30 +282,33 @@ function attackHit(){
   if(spin){FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face+Math.PI,roll:-.22,dir:1,r:W.range*.95,col,life:.26});FX.spawn('ring',{x:P.x,z:P.z,size:1,grow:1.8,life:.35,col});shake(.12)}
   else if(fin){FX.spawn('ring',{x:P.x+fx0*1.4,z:P.z+fz0*1.4,size:1.2,grow:1.5,life:.35,col});shake(.15)}
   if(heavy){FX.spawn('ring',{x:P.x+fx0*1.6,z:P.z+fz0*1.6,size:1.4,grow:1.4,life:.4,col});shake(.18)}
-  const range=(heavy?3.3:W.range)+(fin?.5:0)+(P.arche>0?ARCHE.range:0),cosA=spin?-1:Math.cos((heavy?75:65)*Math.PI/180);let any=false;
+  const range=(heavy?3.3:W.range)+(fin?.5:0)+(archeOn()?ARCHE.range:0),cosA=spin?-1:Math.cos((heavy?75:65)*Math.PI/180);let any=false;
   for(const e of alive()){const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>range+.4)continue;
     if(d>1&&(dx*fx0+dz*fz0)/d<cosA)continue;
-    let dmg=heavy?W.heavy:W.dmg[P.combo];if(P.weapon==='ter'&&P.sync>=80)dmg=Math.round(dmg*1.4);if(P.arche>0)dmg=Math.round(dmg*ARCHE.dmg);
+    let dmg=heavy?W.heavy:W.dmg[P.combo];if(isEgo()&&P.sync>=80)dmg=Math.round(dmg*1.4);if(archeOn())dmg=Math.round(dmg*ARCHE.dmg);
     hitEnemy(e,dmg,{weapon:P.weapon,stagger:heavy||fin});any=true}
   if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);if(d>range+.5)continue;if(d>1&&(dx*fx0+dz*fz0)/d<cosA)continue;hitCore(c,heavy?W.heavy:W.dmg[P.combo]);any=true}
-  if(any){if(P.weapon==='ter'){P.sync=Math.min(100,P.sync+(heavy?18:12));P.void=Math.min(100,P.void+4);gainUlt(heavy?8:3);if(P.sync>=100)erosion()}
+  if(any){if(isEgo()){P.sync=Math.min(100,P.sync+(heavy?18:12));P.void=Math.min(100,P.void+4);gainUlt(heavy?8:3);if(P.sync>=100)erosion()}
     else{P.void=Math.min(100,P.void+(heavy?12:7));gainUlt(heavy?8:2)}
     if(tut&&tut.step===2&&heavy)tut.heavy++}
-  sfx(any?(heavy||fin||P.weapon==='ter'?'heavy':'hit'):'ui')}
+  sfx(any?(heavy||fin||isEgo()?'heavy':'hit'):'ui')}
 function hitEnemy(e,raw,o={}){
   if(e.lock||e.inv){num(e.x,DEF.H*.75,e.z,'무효','');e.flash=.05;return}
   let d=raw*(P.fear>0?.6:1)*(e.vuln>0?FUSE.vuln:1);if(P.crit>0&&!o.noCrit){d*=2;P.crit--}
   if(e.barrier&&!o.pierce)d*=.5;d=Math.round(d);
+  e.lastHitT=S.time;if(DEF.practice){PR.log.push([S.time,d]);if(PR.log.length>300)PR.log.shift()}
   const before=e.hp;e.hp-=d;const floor=DEF.noJudge?0:DEF.tutorial?e.max*.3:1;if(e.hp<floor)e.hp=floor;
   e.flash=.09;hitstop=Math.max(hitstop,d>=25?.09:.05);shake(d>=25?.18:.08);
   num(e.x,DEF.H*.75,e.z,d,d>=25?'big':'');
-  const hc=o.weapon==='ter'?[.8,.4,1]:Weapons.trail(P.rig.weaponR);FX.spawn('glow',{x:e.x,y:DEF.H*.55,z:e.z,size:1.1,col:hc});FX.spawn('spark',{x:e.x,y:DEF.H*.55,z:e.z,n:d>=25?10:6,col:hc,speed:4});
+  const hc=EGO[o.weapon]?EGO[o.weapon].col:Weapons.trail(P.rig.weaponR);FX.spawn('glow',{x:e.x,y:DEF.H*.55,z:e.z,size:1.1,col:hc});FX.spawn('spark',{x:e.x,y:DEF.H*.55,z:e.z,n:d>=25?10:6,col:hc,speed:4});
   if(DEF.light&&(o.stagger||(e.state==='wind'&&!e.att.heavy))){e.state='stag';e.t=0;S.tele=S.tele.filter(t=>t.e!==e);e.att=null}
-  if(curId==='phobia'&&o.weapon==='ter'){const h=Math.round(d*.4);e.hp=Math.min(e.max,e.hp+h);e.fed=Math.min(4,e.fed+1);
+  if(curId==='phobia'&&EGO[o.weapon]&&EGO[o.weapon].emo==='두려움'){const h=Math.round(d*.4);e.hp=Math.min(e.max,e.hp+h);e.fed=Math.min(4,e.fed+1);
     setTimeout(()=>num(e.x,DEF.H+.2,e.z,'+'+h,'heal'),150);if(!e.flags.fedTip){e.flags.fedTip=1;tip('“어머, 고마워요. 그 도구에 서린 두려움, 정말 맛있네요.”','phobia')}}
   // 보스 체력 절반: 아이템을 떨어뜨린다
   if(!DEF.noJudge&&!DEF.tutorial&&before>e.max*.5&&e.hp<=e.max*.5){drop(e.x+1,e.z,'void');drop(e.x-1,e.z+.5,'heal')}
   if(tut&&tut.step===1)tut.hits++;
+  phaseGate(e);
+  if(DEF.practice&&e.hp<=e.max*.1)e.hp=e.max;
   if(DEF.noJudge&&e.hp<=0)kill(e);
   hud()}
 function kill(e){e.dead=true;e.state='dead';e.t=0;sfx('void');FX.spawn('motes',{x:e.x,z:e.z,n:14,col:[.8,.3,.5]});drop(e.x,e.z,'heal')}
@@ -320,7 +348,7 @@ async function doVoid(){if(P.void<40||P.state==='dodge'||P.state==='ult')return;
   if(fuseOn()){if(S.fuse.kind==='cores'){const c=nearestCore(FUSE.voidR);if(c)coreBreak(c,true);else callout('흡융 핵이 너무 멀다 — 5m 안에서','red')}
     else{const e=ENS[0],f=S.fuse;if((f.voidUsed||0)>=FUSE.brandVoidUses)callout('공허로는 더 지울 수 없다 — 사슬을 흘려보내라','red');else if(Math.hypot(e.x-P.x,e.z-P.z)<=FUSE.brandVoidR){f.voidUsed=(f.voidUsed||0)+1;brandStrip('void')}else callout('네시스가 너무 멀다 — 6m 안에서','red')}}
   else fuseVoidTrigger();
-  for(const e of alive()){if(e.lock)continue;if(Math.hypot(e.x-P.x,e.z-P.z)>9)continue;const had=e.stacks;e.stacks=0;e.stun=3;e.state='stun';S.tele=S.tele.filter(t=>t.e!==e);e.att=null;
+  for(const e of alive()){if(e.lock||fuseOn())continue;if(Math.hypot(e.x-P.x,e.z-P.z)>9)continue;const had=e.stacks;e.stacks=0;e.stun=3;e.state='stun';S.tele=S.tele.filter(t=>t.e!==e);e.att=null;
     if(curId==='phobia'){e.barrier=0;e.brokenT=8}
     hitEnemy(e,10,{pierce:1,noCrit:1});
     if(curId==='furor'&&had)callout(`열기 ${had} → 0 · 출력 제로`,'vio');}
@@ -337,15 +365,39 @@ function vfx(){$('vfx').classList.remove('on');void $('vfx').offsetWidth;$('vfx'
 const SKILL={
   sentia:{name:'센티아 · 논리 절단',btn:'논리 절단',cd:8},
   sensus:{name:'센수스 · 감각 폭주',btn:'감각 폭주',cd:8},
+  void:{name:'보이드 셰이드 · 파편 방출',btn:'파편 방출',cd:7},
   arche:{name:'아르케 · 기원의 일섬',btn:'기원의 일섬',cd:8},
-  // 공명 베기 변형 — 에고웨폰(흡수한 사념)마다 하나씩. 새 에고웨폰이 생기면 여기에 추가
-  reson:{ter:{name:'공명 베기 · 공포',btn:'공명 · 공포',cd:10}}};
-const WNAME={sentia:'센티아',sensus:'센수스',ter:'테로르'};
-// 지금 가진 무기 목록 (전환 순서)
-function ownedWeapons(){const l=ctx.flags.reunited?['sentia','sensus']:[ctx.partner==='A'?'sentia':'sensus'];if(ctx.flags.teror&&!DEF.tutorial)l.push('ter');return l}
-const heldWeapon=()=>P.weapon==='ter'?'ter':P.sister;
-const skillMode=()=>P.arche>0?'arche':P.weapon==='ter'?'reson':P.sister;
-const skillCdKey=m=>m==='arche'?'cdX':m==='reson'?'skillCd':m==='sentia'?'cdA':'cdB';
+  // 공명 베기 변형 — 에고웨폰(흡수한 바디움의 마검)마다 하나씩
+  reson:{ter:{name:'공명 베기 · 공포',btn:'공명 · 공포',cd:10},
+         ign:{name:'공명 베기 · 분노',btn:'공명 · 분노',cd:10},
+         gel:{name:'공명 베기 · 슬픔',btn:'공명 · 슬픔',cd:10},
+         lum:{name:'공명 베기 · 기쁨',btn:'공명 · 기쁨',cd:10},
+         ven:{name:'공명 베기 · 교만',btn:'공명 · 교만',cd:10}}};
+/* ── 에고웨폰: 이든이 포획한 바디움(마검)의 사념 ─────────────────────
+   바디움 다섯 — 분노 이그니스 · 두려움 테로르 · 슬픔 젤리다 · 기쁨 루미나스 · 교만 벤투스.
+   체험판 스토리(0~2막)에서는 테로르만. 마지막 네시스 전투에서는 다섯 모두 + 센티아·센수스 + 이든의 고유 권능(아르케) = 8가지 권능.
+   W: 기본 4타 수치(없으면 TER). 들고 있으면 동기화율(잠식)이 오른다. */
+const EGO={
+  ter:{name:'테로르',emo:'두려움',w:'ego_teror',col:[.7,.3,1],dom:'fear'},
+  ign:{name:'이그니스',emo:'분노',w:'ego_ignis',col:[1,.45,.15],dom:'anger',W:{dmg:[16,18,21,32],time:[.5,.52,.55,.75],range:3.0,heavy:40,moves:['V','H1','H2','V']}},
+  gel:{name:'젤리다',emo:'슬픔',w:'ego_gelida',col:[.6,.85,1],dom:'sorrow'},
+  lum:{name:'루미나스',emo:'기쁨',w:'ego_luminas',col:[1,.9,.5],dom:'gold',W:{dmg:[9,9,11,17],time:[.3,.3,.34,.48],range:2.6,heavy:28,moves:['H1','H2','stab','spin']}},
+  ven:{name:'벤투스',emo:'교만',w:'ego_ventus',col:[.6,1,.7],dom:'pride',W:{dmg:[8,9,10,18],time:[.3,.32,.34,.5],range:3.0,heavy:28,moves:['H2','H1','V','spin']}}};
+const WNAME={void:'공허의 파편',sentia:'센티아',sensus:'센수스',ter:'테로르',ign:'이그니스',gel:'젤리다',lum:'루미나스',ven:'벤투스',arche:'아르케'};
+const isEgo=()=>P.weapon!=='syn';
+function ownedEgos(){if(DEF.tutorial)return[];const f=ctx.flags;return Array.isArray(f.egos)?f.egos.filter(k=>EGO[k]):(f.teror?['ter']:[])}
+// 지금 가진 무기 목록 (전환 순서: 센티아 → 센수스 → 테로르 → 이그니스 → 젤리다 → 루미나스 → 벤투스)
+function ownedWeapons(){const eg=['ter','ign','gel','lum','ven'].filter(k=>ownedEgos().includes(k));
+  // 연습장: 모든 무기 (아르케는 연습장 창에서 켠다)
+  if(DEF.practice)return ['sentia','sensus','void'].concat(eg,PR.arche?['arche']:[]);
+  // 네시스 전투 3페이즈: ① 공허의 파편 ② 돌아온 자매 + 공허의 파편 ③ 아르케 — 감정의 에고웨폰은 계속
+  if(DEF.phases){const sis=ctx.partner==='A'?'sentia':'sensus';return (S.phase>=3?['arche']:S.phase===2?[sis,'void']:['void']).concat(eg)}
+  const l=ctx.flags.reunited?['sentia','sensus']:[ctx.partner==='A'?'sentia':'sensus'];return l.concat(eg)}
+const archeHeld=()=>P.weapon==='syn'&&P.sister==='arche';
+const archeOn=()=>P.arche>0||archeHeld();
+const heldWeapon=()=>P.weapon==='syn'?P.sister:P.weapon;
+const skillMode=()=>P.arche>0?'arche':isEgo()?'reson':P.sister;
+const skillCdKey=m=>m==='arche'?'cdX':m==='reson'?'cd_'+P.weapon:m==='sentia'?'cdA':m==='sensus'?'cdB':'cdV';
 // 시간차 타격 대기열 (스킬의 연속 타격용 — 일시정지·감속을 따른다)
 function later(t,fn){S.hitQ.push({t,fn})}
 function updateHitQ(dt){if(!S.hitQ.length)return;for(const q of S.hitQ)q.t-=dt;const due=S.hitQ.filter(q=>q.t<=0);S.hitQ=S.hitQ.filter(q=>q.t>0);for(const q of due)q.fn()}
@@ -374,13 +426,53 @@ function sensusSkill(){callout(SKILL.sensus.name,'vio');sfx('heavy');burst('sens
   later(.7,()=>{FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face,roll:0,dir:1,r:3.2,col:[1,.55,.25],life:.3});FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face+Math.PI,roll:0,dir:1,r:3.2,col:[1,.55,.25],life:.3});
     FX.spawn('ring',{x:P.x,z:P.z,size:1.2,grow:2.2,life:.4,col:[1,.55,.25]});sfx('heavy');shake(.25);hitAt(P.x,P.z,3.2,20,{stagger:true})})}
 // 공명 베기 · 공포 (에고웨폰 테로르): 앞쪽 8m 일직선 관통 베기 34, 맞은 적 1.2초 경직, 동기화율 +20. 공명 헤일로(황금 7개 재구성 고리)
-function resonSlash(){const R=SKILL.reson.ter;P.resonT=1.4;burst('fear',.9);callout(R.name,'vio');sfx('heavy');
+function resonSlash(){const R=SKILL.reson.ter;P.sync=Math.min(100,P.sync);P.resonT=1.4;burst('fear',.9);callout(R.name,'vio');sfx('heavy');
   const fx=Math.sin(P.face),fz=Math.cos(P.face),L=8,W=1.6;
   for(let i=1;i<=L;i+=1.4)FX.spawn('slash',{x:P.x+fx*i,y:1,z:P.z+fz*i,yaw:P.face,roll:Math.PI/2,dir:1,r:1.4,col:[.85,.25,.6],life:.3});
   FX.spawn('beam',{x:P.x+fx*L*.5,z:P.z+fz*L*.5,col:[.8,.2,.6],life:.4});
   for(const en of alive()){const dx=en.x-P.x,dz=en.z-P.z,along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);if(along>-.5&&along<L&&side<W){hitEnemy(en,34,{stagger:true,weapon:'ter'});if(!en.lock&&!en.dead&&en.state!=='stun'){en.state='stun';en.stun=Math.max(en.stun||0,1.2);S.tele=S.tele.filter(t=>t.e!==en);en.att=null}}}
   if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);if(along>-.5&&along<L&&side<W+.4)hitCore(c,34)}
   P.sync=Math.min(100,P.sync+20)}
+/* 공명 베기 · 분노 (이그니스) — 대검에서 화염의 파도를 두 번 내보낸다. 앞쪽 110° · 6.5m, 18 × 2, 맞은 적은 3초 동안 불탄다(4 × 3). 동기화율 +20 */
+function coneHit(r,ang,dmg,o={}){const fx=Math.sin(P.face),fz=Math.cos(P.face),cA=Math.cos(ang*Math.PI/360);const hit=[];
+  for(const en of alive()){const dx=en.x-P.x,dz=en.z-P.z,d=Math.hypot(dx,dz);if(d<=r+.3&&(d<.8||(dx*fx+dz*fz)/d>=cA)){hitEnemy(en,dmg,Object.assign({weapon:P.weapon},o));hit.push(en)}}
+  if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);if(d<=r+.4&&(d<.8||(dx*fx+dz*fz)/d>=cA))hitCore(c,dmg)}return hit}
+function resonAnger(){const R=SKILL.reson.ign;P.resonT=1.4;burst('anger',1);callout(R.name,'vio');sfx('heavy');const burnt=new Set();
+  for(let w=0;w<2;w++)later(.05+w*.35,()=>{FX.spawn('slash',{x:P.x,y:1,z:P.z,yaw:P.face,roll:-.15,dir:w?-1:1,r:6,col:[1,.45,.15],life:.32});
+    for(let k=1;k<=6;k++)FX.spawn('glow',{x:P.x+Math.sin(P.face)*k,y:.6,z:P.z+Math.cos(P.face)*k,size:1.4,col:[1,.4,.1],life:.35});shake(.2);sfx('heavy');
+    for(const en of coneHit(6.5,110,18,{stagger:w===1}))burnt.add(en)});
+  for(let t=1;t<=3;t++)later(.4+t,()=>{for(const en of burnt)if(!en.dead&&!en.lock&&!en.inv){hitEnemy(en,4,{weapon:'ign'});FX.spawn('spark',{x:en.x,y:1,z:en.z,n:4,col:[1,.5,.2],speed:2})}});
+  P.sync=Math.min(100,P.sync+20)}
+/* 공명 베기 · 슬픔 (젤리다) — 발밑에 4.5m 얼음 장을 펼쳐 얼리고(20, 1.8초 동결), 0.7초 뒤 얼음이 깨지며 22. 동기화율 +20 */
+function resonSorrow(){const R=SKILL.reson.gel;P.resonT=1.4;burst('sorrow',1);callout(R.name,'vio');sfx('parry');const x=P.x,z=P.z;
+  FX.spawn('ring',{x,z,size:.8,grow:4,life:.5,col:[.6,.85,1]});FX.spawn('vring',{x,y:1.2,z,size:2,life:.5,col:[.75,.92,1]});
+  for(const en of alive())if(Math.hypot(en.x-x,en.z-z)<=4.8){hitEnemy(en,20,{weapon:'gel'});if(!en.lock&&!en.inv&&!en.dead&&en.state!=='stun'){en.state='stun';en.stun=Math.max(en.stun||0,1.8);S.tele=S.tele.filter(t=>t.e!==en);en.att=null}}
+  if(fuseOn())for(const c of S.fuse.cores)if(!c.dead&&Math.hypot(c.x-x,c.z-z)<=4.8)hitCore(c,20);
+  later(.7,()=>{FX.spawn('spark',{x,y:.8,z,n:26,col:[.75,.92,1],speed:8});FX.spawn('ring',{x,z,size:1,grow:3.5,life:.4,col:[.85,.95,1]});sfx('heavy');shake(.22);hitAt(x,z,4.8,22,{weapon:'gel',stagger:true})});
+  P.sync=Math.min(100,P.sync+20)}
+/* 공명 베기 · 기쁨 (루미나스) — 빛의 잔상. 대상 주위 세 방향에서 순간이동하며 벤다 12 × 3, 마지막 섬광 14 = 50. 동안 무적. 동기화율 +20 */
+function resonJoy(){const R=SKILL.reson.lum;P.resonT=1.4;burst('gold',1);callout(R.name,'vio');sfx('parry');P.iframe=Math.max(P.iframe,.75);
+  for(let i=0;i<3;i++)later(.04+i*.13,()=>{const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*3,cz=t?t.z:P.z+Math.cos(P.face)*3;const a=P.face+Math.PI+(i-1)*2.1;
+    FX.spawn('glow',{x:P.x,y:1.2,z:P.z,size:1.3,col:[1,.92,.6],life:.3});P.x=cx+Math.sin(a)*1.3;P.z=cz+Math.cos(a)*1.3;P.face=Math.atan2(cx-P.x,cz-P.z);
+    FX.spawn('slash',{x:P.x,y:1.1,z:P.z,yaw:P.face,roll:(i-1)*.5,dir:i%2?-1:1,r:2,col:[1,.92,.55],life:.2});sfx('hit');hitAt(cx,cz,1.4,12,{weapon:'lum'})});
+  later(.48,()=>{const t=skTarget(8);const cx=t?t.x:P.x,cz=t?t.z:P.z;FX.spawn('vring',{x:cx,y:1.2,z:cz,size:1.6,life:.4,col:[1,.95,.7]});FX.spawn('spark',{x:cx,y:1.2,z:cz,n:18,col:[1,.9,.5],speed:6});shake(.2);sfx('heavy');hitAt(cx,cz,2.2,14,{weapon:'lum',stagger:true})});
+  P.sync=Math.min(100,P.sync+20)}
+/* 공명 베기 · 교만 (벤투스) — 대상 자리에 진공 소용돌이. 0.18초마다 6 × 6으로 끌어당기며 베고, 끝에 터진다 14 = 50. 동기화율 +20 */
+function resonPride(){const R=SKILL.reson.ven;P.resonT=1.4;burst('pride',1);callout(R.name,'vio');sfx('void');const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*4,cz=t?t.z:P.z+Math.cos(P.face)*4;
+  FX.spawn('ring',{x:cx,z:cz,size:2.8,grow:-2,life:1.2,col:[.6,1,.7]});
+  for(let i=0;i<6;i++)later(.1+i*.18,()=>{FX.spawn('slash',{x:cx,y:.9+i*.1,z:cz,yaw:i*1.05,roll:0,dir:1,r:2.4,col:[.6,1,.7],life:.18});sfx('hit');
+    for(const en of alive()){const dx=cx-en.x,dz=cz-en.z,d=Math.hypot(dx,dz);if(d<=2.9){if(!en.lock&&d>.3){en.x+=dx/d*Math.min(.4,d);en.z+=dz/d*Math.min(.4,d)}hitEnemy(en,6,{weapon:'ven'})}}
+    if(fuseOn())for(const c of S.fuse.cores)if(!c.dead&&Math.hypot(c.x-cx,c.z-cz)<=2.9)hitCore(c,6)});
+  later(1.25,()=>{FX.spawn('ring',{x:cx,z:cz,size:.6,grow:3.4,life:.4,col:[.7,1,.8]});FX.spawn('spark',{x:cx,y:1,z:cz,n:20,col:[.6,1,.7],speed:7});shake(.25);sfx('heavy');hitAt(cx,cz,3,14,{weapon:'ven',stagger:true})});
+  P.sync=Math.min(100,P.sync+20)}
+/* 보이드 셰이드 · 파편 방출 — 에고가 없는 임시 무기. 공허석이 품은 감정의 힘을 공허 파편 다섯 개로 흩뿌린다.
+   앞쪽 부채꼴로 파편 5개(각 8m 직선, 맞으면 9) — 가까이서 쓰면 여러 개가 겹친다 */
+function voidSkill(){callout(SKILL.void.name,'vio');sfx('void');burst('void',.6);const sx=P.x,sz=P.z;
+  for(let i=0;i<5;i++){const a=P.face+(i-2)*.2,fx=Math.sin(a),fz=Math.cos(a);
+    later(.05+i*.04,()=>{for(let t=1;t<=8;t+=1)FX.spawn('glow',{x:sx+fx*t,y:1.1,z:sz+fz*t,size:.5,col:[.65,.45,1],life:.12+t*.03});
+      for(const en of alive()){const dx=en.x-sx,dz=en.z-sz,al=dx*fx+dz*fz,sd=Math.abs(dx*fz-dz*fx);if(al>0&&al<8.5&&sd<.9){hitEnemy(en,9,{weapon:'syn'});FX.spawn('spark',{x:en.x,y:1.1,z:en.z,n:4,col:[.7,.5,1],speed:3})}}
+      if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-sx,dz=c.z-sz,al=dx*fx+dz*fz,sd=Math.abs(dx*fz-dz*fx);if(al>0&&al<8.5&&sd<1)hitCore(c,9)}})}}
+const RESON_FN={ter:()=>resonSlash(),ign:resonAnger,gel:resonSorrow,lum:resonJoy,ven:resonPride};
 // 아르케 · 기원의 일섬 — 공허·기원. 앞으로 최대 6.5m 꿰뚫고 지나가며(무적) 길 위의 모든 것을 벤다 48, 0.45초 뒤 그 길에 공허의 균열이 터진다 30.
 // 맞은 적의 감정 강화를 지우고, 길 위의 흡융 핵은 즉시 소거
 function archeSkill(){const fx=Math.sin(P.face),fz=Math.cos(P.face),L=6.5,W=1.5,sx=P.x,sz=P.z;
@@ -395,16 +487,16 @@ function archeSkill(){const fx=Math.sin(P.face),fz=Math.cos(P.face),L=6.5,W=1.5,
   // 지나간 길을 따라 0.45초 뒤 공허의 균열이 터진다 (30)
   later(.45,()=>{for(let t=0;t<=len;t+=1.1)FX.spawn('ring',{x:sx+fx*t,z:sz+fz*t,size:.5,grow:1.4,life:.4,col:[.6,.35,1]});FX.spawn('beam',{x:sx+fx*len*.5,z:sz+fz*len*.5,col:[.55,.3,1],life:.4});sfx('void');shake(.2);
     for(const en of alive()){const dx=en.x-sx,dz=en.z-sz,along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);if(along>-.6&&along<len+1&&side<W)hitEnemy(en,30,{weapon:'syn'})}})}
-function doSkill(){if(!canAct()||!grounded())return;const mode=skillMode(),key=skillCdKey(mode);if(P[key]>0)return;
-  P[key]=mode==='reson'?SKILL.reson.ter.cd:SKILL[mode].cd;
+function doSkill(){if(!canAct()||!grounded())return;const mode=skillMode(),key=skillCdKey(mode);if((P[key]||0)>0)return;
+  P[key]=mode==='reson'?SKILL.reson[P.weapon].cd:SKILL[mode].cd;
   const e=nearest(7);if(e)P.face=Math.atan2(e.x-P.x,e.z-P.z);
-  if(mode==='arche')archeSkill();else if(mode==='reson')resonSlash();else if(mode==='sentia')sentiaSkill();else sensusSkill();
+  if(mode==='arche')archeSkill();else if(mode==='reson')RESON_FN[P.weapon]();else if(mode==='sentia')sentiaSkill();else if(mode==='sensus')sensusSkill();else voidSkill();
   P.state='atk';P.t=0;P.atkDur=.42;P.hitDone=true;P.combo=0;P.lunge=0;P.heavyAtk=false;
   hud()}
 // 궁극기(R): 공명 게이지 100 소모
 function doUlt(){if(P.ult<100||!canAct()||!grounded())return;P.ult=0;P.state='ult';P.t=0;P.ultHit=false;aimFace();
   if(tut&&tut.step===7)tut.ulted=1;sfx('judge');slow(.9,.35);vfx();
-  if(linkMax()){P.arche=ARCHE.dur;P.weapon='syn';edenWeapons();callout('공허 개방 · 아르케 해방','vio');burst('void',1.6);
+  if(linkMax()&&!DEF.phases&&!archeHeld()){P.arche=ARCHE.dur;P.weapon='syn';edenWeapons();callout('공허 개방 · 아르케 해방','vio');burst('void',1.6);
     FX.spawn('beam',{x:P.x,z:P.z,col:[.75,.6,1],life:1});
     if(!S.archeTip){S.archeTip=1;tip(ctx.partner==='A'?'“링크가 전부 이어졌어. 아르케… 이게 네 진짜 검이야.”':'“주인, 고리가 다 이어졌어! 아르케야!”')}}
   else{callout('궁극기 · 공허 개방','vio');burst('void',1.1)}
@@ -415,13 +507,15 @@ function ultHit(){P.ultHit=true;FX.spawn('ring',{x:P.x,z:P.z,size:1.5,grow:4.5,l
   for(const e of alive()){if(e.lock||Math.hypot(e.x-P.x,e.z-P.z)>7.5)continue;e.stacks=0;S.tele=S.tele.filter(t=>t.e!==e);e.att=null;e.state='stun';e.stun=2.5;
     if(curId==='phobia'){e.barrier=0;e.brokenT=6}hitEnemy(e,60,{pierce:1,noCrit:1})}}
 function nextWeapon(){const l=ownedWeapons();return l[(l.indexOf(heldWeapon())+1)%l.length]}
-function doSwap(){const l=ownedWeapons();if(l.length<2||DEF.tutorial||!canAct()||P.arche>0)return;const n=nextWeapon();
-  if(n==='ter')P.weapon='ter';else{P.weapon='syn';P.sister=n}
-  edenWeapons();sfx('void');const col=n==='ter'?[.7,.3,1]:n==='sentia'?[.6,.9,1]:[1,.65,.35];FX.spawn('vring',{x:P.x,y:1,z:P.z,size:.9,life:.35,col});
-  callout(n==='ter'?'에고웨폰 · 테로르':'시너지아 · '+WNAME[n],n==='ter'?'vio':'');hud()}
+function equip(n){if(EGO[n])P.weapon=n;else{P.weapon='syn';P.sister=n}
+  edenWeapons();sfx('void');const col=EGO[n]?EGO[n].col:n==='sentia'?[.6,.9,1]:n==='sensus'?[1,.65,.35]:[.7,.5,1];FX.spawn('vring',{x:P.x,y:1,z:P.z,size:.9,life:.35,col});
+  callout(EGO[n]?`에고웨폰 · ${EGO[n].name} (${EGO[n].emo})`:n==='void'?'공허의 파편 · 보이드 셰이드':n==='arche'?'공허의 검 · 아르케':'시너지아 · '+WNAME[n],EGO[n]||n==='arche'?'vio':'');hud()}
+function doSwap(){const l=ownedWeapons();if(l.length<2||DEF.tutorial||!canAct()||P.arche>0)return;equip(nextWeapon())}
+// PC: 숫자 1~7 로 무기 바로 선택 (가진 무기 순서대로)
+function selectWeapon(i){const l=ownedWeapons();if(i>=l.length||DEF.tutorial||!canAct()||P.arche>0||l[i]===heldWeapon())return;equip(l[i])}
 // 상호작용(F): 단죄가 우선, 없으면 가까운 아이템 줍기
 function interactTarget(){if(cine||!P)return null;
-  if(!DEF.noJudge&&!DEF.tutorial&&!fuseOn()&&!S.omen&&!(DEF.fuse&&((ENS[0].flags.fuseN||0)<1||(S.fuse&&S.fuse.state!=='done')))){const e=ENS[0];if(!e.dead&&e.hp<=e.max*.25&&Math.hypot(e.x-P.x,e.z-P.z)<7)return{kind:'judge',e,label:DEF.label||'단죄'}}
+  if(!DEF.noJudge&&!DEF.tutorial&&!fuseOn()&&!S.omen&&!(DEF.fuse&&((ENS[0].flags.fuseN||0)<1||(S.fuse&&S.fuse.state!=='done')))){const e=ENS[0];if(!e.dead&&e.hp<=e.max*(DEF.judgeAt||.25)&&Math.hypot(e.x-P.x,e.z-P.z)<7)return{kind:'judge',e,label:DEF.label||'단죄'}}
   let best=null,bd=1.9;for(const it of S.items){const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<bd){bd=d;best=it}}
   return best?{kind:'item',it:best,label:ITEMS[best.type].name+' 줍기'}:null}
 function doInteract(){const t=interactTarget();if(!t)return;if(t.kind==='judge')return doJudge(t.e);
@@ -435,7 +529,7 @@ function doJudge(e){if(cine)return;
 
 function hurtPlayer(d,o={}){
   if(d<=0)return;let a=d;if(P.shield&&!o.self){const s=Math.min(P.shield,a);P.shield-=s;a-=s}
-  P.hp-=a;if(tut&&P.hp<1)P.hp=1;if(window.Master&&Master.on&&Master.opts.god)P.hp=P.max;P.flash=.15;if(!o.self)P.void=Math.min(100,P.void+5);
+  P.hp-=a;if(tut&&P.hp<1)P.hp=1;if(opt('god'))P.hp=P.max;if(DEF.practice&&P.hp<1){P.hp=P.max;callout('연습장 — 체력 회복','')}P.flash=.15;if(!o.self)P.void=Math.min(100,P.void+5);
   if(a>0){num(P.x,1.9,P.z,a,'me');sfx('hurt');buzz(a>=15?[60,40,90]:45);shake(.22)}
   if(!o.self&&a>0&&P.state!=='cine'&&P.state!=='ult'&&grounded()){P.state='hurt';P.t=0;P.hurtDur=.28}
   hud()}
@@ -447,7 +541,7 @@ function hurtPlayer(d,o={}){
 const DOM={kind:'',k:0,burst:0,bk:''};
 function burst(kind,t){DOM.bk=kind;DOM.burst=Math.max(DOM.burst,t)}
 function updateDomain(dt){let want='',w=0;
-  if(P.arche>0){want='void';w=1}else if(fuseOn()){want='fuse';w=1}else if(S.omen){want='fuse';w=.55}else if(DOM.burst>0){want=DOM.bk;w=Math.min(1,DOM.burst*1.4)}
+  if(P.arche>0){want='void';w=1}else if(fuseOn()){want='fuse';w=1}else if(archeHeld()){want='void';w=.55}else if(S.omen){want='fuse';w=.55}else if(DOM.burst>0){want=DOM.bk;w=Math.min(1,DOM.burst*1.4)}
   DOM.burst=Math.max(0,DOM.burst-dt);
   if(want&&want!==DOM.kind&&DOM.k<.05)DOM.kind=want;
   const tgt=want===DOM.kind?w:0;DOM.k+=(tgt-DOM.k)*Math.min(1,dt*(tgt>DOM.k?5:2.2));
@@ -474,13 +568,34 @@ function drawHalo(kind,x,y,z,yaw,a,sc0=1){const t=S.time||0,[hx,hy,hz]=haloAt(x,
       E.quad(E.geo('ring:0.9'),E.m4.trs(hx,hy,hz,H+.7*Math.sin(ph-t*1.3)*(1-g*.6),yaw,ph+t*.6,rr,1,rr),E.tex.band,[rc[0],rc[1],rc[2],.85*a],{add:1})}
     E.quad(E.geo('ctr'),E.m4.trs(hx,hy,hz,0,E.yawTo(hx,hz),0,1.4*sc,1.4*sc,1),E.tex.glow,[rc[0],rc[1]*.95,rc[2]*.9,.45*a],{add:1})}}
 
+/* ═══════════════ 네시스 3페이즈 ═══════════════
+   ① 공허의 파편(보이드 셰이드) + 감정의 에고웨폰  — 체력 100~70%
+   ② 자매 귀환(센티아 또는 센수스) · 흡융 핵 기믹   — 70~40% (핵 기믹을 넘겨야 다음 페이즈)
+   ③ 공허의 검 아르케 현현 · 네시스는 아나비오시   — 40% 이하, 흡융 낙인 · 10%에서 단죄 */
+function phaseGate(e){if(!DEF.phases||e!==ENS[0])return;const th=DEF.phases;
+  if(S.phase===1&&e.hp<=e.max*th[0]){e.hp=Math.ceil(e.max*th[0]);if(!S.shift)phaseShift(e,2)}
+  else if(S.phase===2&&e.hp<=e.max*th[1]){e.hp=Math.ceil(e.max*th[1]);if(!S.shift&&(e.flags.fuseN||0)>=1&&!S.fuse&&!S.omen)phaseShift(e,3)}}
+function phaseShift(e,n){S.shift=1;S.phase=n;S.tele=S.tele.filter(t=>t.e!==e);e.att=null;e.state='stun';e.stun=3.2;e.inv=true;P.iframe=Math.max(P.iframe,3.2);
+  P.hp=Math.min(P.max,P.hp+25);P.weapon='syn';sfx('judge');shake(.4);vfx();slow(.8,.35);
+  if(n===2){const sis=ctx.partner==='A'?'sentia':'sensus';P.sister=sis;edenWeapons();burst(sis,1.6);
+    FX.spawn('beam',{x:P.x,z:P.z,col:sis==='sentia'?[.6,.9,1]:[1,.65,.35],life:1});FX.spawn('ring',{x:P.x,z:P.z,size:.5,grow:4,life:.8,col:sis==='sentia'?[.6,.9,1]:[1,.65,.35]});
+    callout('2페이즈 · '+WNAME[sis]+' 귀환','org');$('aSub').textContent=DEF.sub+' — 2페이즈';
+    tip(sis==='sentia'?'“늦어서 미안. 이번엔 끝까지 네 손에 있을게.”':'“주인! 나 왔어! 이제 절대 안 놓쳐!”');
+    later(1.6,()=>tip('“시너지아가… 돌아왔다고요? 그래도 결과는 같아요.”','nesis'))}
+  else{P.sister='arche';edenWeapons();burst('void',2.4);e.rig.weaponR='nesis_anabiosi';$('aSub').textContent='집행자 · 아나비오시 — 3페이즈';
+    FX.spawn('beam',{x:P.x,z:P.z,col:[.75,.55,1],life:1.4});FX.spawn('ring',{x:P.x,z:P.z,size:.6,grow:6,life:1,col:[.7,.5,1]});
+    FX.spawn('beam',{x:e.x,z:e.z,col:[.55,.7,1],life:1});
+    callout('3페이즈 · 공허의 검 아르케 현현','vio');
+    tip('“…알았어. 나는 비어 있는 게 아니었어. 이 공허가, 나야.”','eden');
+    later(1.8,()=>tip('“그 검… 그 눈… 좋아요. 그렇다면 저도 아나비오시로 답할게요.”','nesis'))}
+  hud();later(3,()=>{S.shift=0;e.inv=false;e.cool=Math.max(e.cool,.6)})}
 /* ═══════════════ 흡융 기믹 ═══════════════ */
 const fuseOn=()=>S.fuse&&S.fuse.state==='run';
 function nearestCore(maxD){if(!fuseOn())return null;let b=null,bd=maxD||1e9;for(const c of S.fuse.cores){if(c.dead)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<bd){bd=d;b=c}}return b}
 const fuseGapOk=()=>S.time-(S.fuseEndT??-1e9)>=FUSE.gap;
 // 공허의 힘을 쓸 때: 낙인 조건(체력 35% 이하 · 간격)이 맞으면 네시스가 이든의 공허를 역으로 삼키려 한다
 function fuseVoidTrigger(){if(!DEF.fuse||S.fuse||S.omen)return;const e=ENS[0];if(!e||e.dead)return;const n=e.flags.fuseN||0,F=FUSE.forms[n];
-  if(F&&F.onVoid&&e.hp<=e.max*F.at&&fuseGapOk()&&Math.hypot(e.x-P.x,e.z-P.z)<12){e.flags.fuseN=n+1;setTimeout(()=>{if(!e.dead)fuseOmen(e,n)},250)}}
+  if(F&&F.onVoid&&e.hp<=e.max*F.at&&fuseGapOk()&&!S.shift&&(!DEF.phases||S.phase>=3)&&Math.hypot(e.x-P.x,e.z-P.z)<12){e.flags.fuseN=n+1;setTimeout(()=>{if(!e.dead)fuseOmen(e,n)},250)}}
 function fuseOmen(e,n){S.omen={n,t:FUSE.omen};S.tele=S.tele.filter(t=>t.e!==e);e.att=null;e.state='idle';
   FX.spawn('vring',{x:e.x,y:1.4,z:e.z,size:1.4,life:.8,col:[.75,.85,1]});sfx('judge');shake(.15);
   callout(n===0?'흡융의 징조 — 네시스가 궁지에 몰렸다':'흡융의 징조 — 네시스가 이든의 공허를 역으로 삼킨다','red');
@@ -520,12 +635,12 @@ function fuseFail(){const f=S.fuse;f.state='fail';S.fuseEndT=S.time;const e=ENS[
   for(const c of f.cores)if(!c.dead)FX.spawn('beam',{x:c.x,z:c.z,col:[1,.5,.25],life:.6});
   FX.spawn('beam',{x:P.x,z:P.z,col:[1,.55,.3],life:1});FX.spawn('ring',{x:P.x,z:P.z,size:.5,grow:4,life:.8,col:[1,.6,.3]});
   sfx('judge');shake(.6);buzz([220,80,320]);vfx();
-  const god=window.Master&&Master.on&&Master.opts.god;
+  const god=opt('god');
   if(god){callout('즉사 — 무적으로 버팀','red');f.state='done';setTimeout(()=>{if(S.fuse===f)S.fuse=null},800)}
   else{S.deathMsg=f.kind==='brand'?'흡융 낙인이 완성되었다. 낙인을 모두 지우지 못했다.':'흡융에 삼켜졌다. 흡융 핵을 모두 지우지 못했다.';P.hp=0;callout('흡융 — 즉사','red')}
   e.lock=false;e.inv=false;e.cool=1.2;hud()}
 function updateFuse(dt){const e=ENS[0];
-  if(DEF.fuse&&!S.fuse&&!S.omen&&e&&!e.dead&&!cine&&e.state!=='stun'&&!(e.vuln>0)){const n=e.flags.fuseN||0;const F=FUSE.forms[n];if(F&&!F.onVoid&&e.hp<=e.max*F.at&&fuseGapOk()){e.flags.fuseN=n+1;fuseOmen(e,n)}}
+  if(DEF.fuse&&!S.fuse&&!S.omen&&e&&!e.dead&&!cine&&e.state!=='stun'&&!(e.vuln>0)){const n=e.flags.fuseN||0;const F=FUSE.forms[n];if(F&&!F.onVoid&&e.hp<=e.max*F.at&&fuseGapOk()&&!S.shift&&(!DEF.phases||S.phase>=2)){e.flags.fuseN=n+1;fuseOmen(e,n)}}
   if(S.omen){S.omen.t-=dt;e.cool=Math.max(e.cool,.5);if(Math.random()<dt*8)FX.spawn('glow',{x:e.x+(Math.random()-.5)*2,y:1+Math.random()*1.6,z:e.z+(Math.random()-.5)*2,size:.6,col:Math.random()<.5?[1,.6,.3]:[.5,.8,1],life:.4});if(S.omen.t<=0&&!e.dead)fuseStart(e,S.omen.n)}
   const f=S.fuse;if(!f||!e||e.dead)return;
   for(const c of f.cores){c.t+=dt;c.flash=Math.max(0,c.flash-dt)}
@@ -594,7 +709,7 @@ function updateEnemy(e,dt){
     else if(e.cool<=0)key=DEF.pick(e,d);
     if(key){beginAttack(e,key);return}
     const want=tut&&(tut.step<3||(tut.step>4&&tut.step<8))?99:DEF.pref;
-    e.moving=false;if(e.lock)return;if(d>want){const sp=DEF.speed*(curId==='furor'?1+e.stacks*.08:1)*(P.arche>0?ARCHE.slow:1);e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.moving=true}
+    e.moving=false;if(e.lock||(DEF.practice&&!PR.atk))return;if(d>want){const sp=DEF.speed*(curId==='furor'?1+e.stacks*.08:1)*(P.arche>0?ARCHE.slow:1);e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.moving=true}
     else if(ENS.length>1){e.x+=-dz/d*.6*dt;e.z+=dx/d*.6*dt}
     return}
   if(e.state==='wind'){const a=e.att;e.t+=dt;
@@ -624,12 +739,12 @@ function update(dt){
   if(qq.plunge)doPlunge(false);if(qq.plungeH)doPlunge(true);
   if(qq.void)doVoid();if(qq.skill)doSkill();if(qq.ult)doUlt();if(qq.swap)doSwap();if(qq.interact)doInteract();
   // 타이머
-  P.iframe=Math.max(0,P.iframe-dt);P.dodgeCd=Math.max(0,P.dodgeCd-dt);P.dashCd=Math.max(0,P.dashCd-dt);P.skillCd=Math.max(0,P.skillCd-dt);P.cdA=Math.max(0,P.cdA-dt);P.cdB=Math.max(0,P.cdB-dt);P.cdX=Math.max(0,P.cdX-dt);P.flash=Math.max(0,P.flash-dt);
+  P.iframe=Math.max(0,P.iframe-dt);P.dodgeCd=Math.max(0,P.dodgeCd-dt);P.dashCd=Math.max(0,P.dashCd-dt);P.skillCd=Math.max(0,P.skillCd-dt);P.cdA=Math.max(0,P.cdA-dt);P.cdV=Math.max(0,(P.cdV||0)-dt);P.cdB=Math.max(0,P.cdB-dt);P.cdX=Math.max(0,P.cdX-dt);for(const k in EGO){const c='cd_'+k;if(P[c]>0)P[c]=Math.max(0,P[c]-dt)}P.flash=Math.max(0,P.flash-dt);
   if(P.arche>0){P.arche-=dt;if(P.arche<=0){P.arche=0;edenWeapons();callout('아르케 해방 종료','');FX.spawn('vring',{x:P.x,y:1.2,z:P.z,size:1,life:.5,col:[.7,.6,1]});hud()}}
   P.resonT=Math.max(0,P.resonT-dt);
   P.parryT=Math.max(0,P.parryT-dt);P.comboWin=Math.max(0,(P.comboWin||0)-dt);
   // 마스터 모드: 쿨타임 없음 · 공허/공명 무제한 · 무적
-  if(window.Master&&Master.on){const m=Master.opts;if(m.noCd){P.skillCd=0;P.cdA=0;P.cdB=0;P.cdX=0;P.dodgeCd=0;P.dashCd=0}if(m.freeRes){P.void=100;P.ult=100}if(m.god&&P.hp<P.max)P.hp=P.max}if(P.fear>0)P.fear=Math.max(0,P.fear-dt);if(P.bind>0)P.bind=Math.max(0,P.bind-dt);
+  {const m={noCd:opt('noCd'),freeRes:opt('freeRes'),god:opt('god')};if(m.noCd){P.skillCd=0;P.cdV=0;P.cdA=0;P.cdB=0;P.cdX=0;for(const k in EGO)P['cd_'+k]=0;P.dodgeCd=0;P.dashCd=0}if(m.freeRes){P.void=100;P.ult=100}if(m.god&&P.hp<P.max)P.hp=P.max}if(P.fear>0)P.fear=Math.max(0,P.fear-dt);if(P.bind>0)P.bind=Math.max(0,P.bind-dt);
   const charging=IN.atkDown&&!IN.heavyFired&&!IN.airHold&&IN.atkT>.15&&grounded();
   const spd=5.4*(P.fear>0?.75:1)*(charging?.35:1);
   // 상태별 움직임
@@ -661,7 +776,7 @@ function update(dt){
   if(curId==='teror'&&!ENS[0].flags.eye&&P.hp<P.max*.45)voidEye();
   if(P.hp<=0&&!S.ending){lose();return}
   if(DEF.noJudge&&!alive().length&&!S.ending){win()}
-  if(!DEF.noJudge&&!DEF.tutorial){const e=ENS[0];if(e.hp<=e.max*.25&&!e.flags.jt){e.flags.jt=1;const key=isPC()?'F':'F 버튼';
+  if(!DEF.noJudge&&!DEF.tutorial){const e=ENS[0];if(e.hp<=e.max*(DEF.judgeAt||.25)&&!e.flags.jt){e.flags.jt=1;const key=isPC()?'F':'F 버튼';
     tip(curId==='furor'?(ctx.partner==='A'?`“충분해. 다가가서 ${key}로 제압해.”`:`“주인, 이제 ${key}로 끝내도 돼!”`):(ctx.partner==='A'?`“지금이야. 다가가서 ${key} — 「단죄」.”`:`“지금이야 주인, ${key}로 「단죄」!”`))}}
   FX.update(dt);Stages.update(dt);
   if(Math.floor(S.time*4)!==Math.floor((S.time-dt)*4))hud();
@@ -760,11 +875,15 @@ function hud(){const e=ENS.length>1?null:ENS[0];
   $('pSy').style.width=P.sync+'%';$('pSyN').textContent=P.sync+'%'+(P.sync>=80?' 승화':'');$('syncRow').classList.toggle('hot',P.sync>=80);
   const lr=$('linkRow');if(lr){const lit=linkLit();if(!lr.dataset.ok){lr.innerHTML='<span class="ln"></span>'+LINKS.map(l=>`<img src="img/emblems/${l.em}.webp" alt="${l.n} ${l.name}" title="${l.n}번 ${l.name}">`).join('');lr.dataset.ok=1}
     lr.querySelectorAll('img').forEach((im,i)=>im.classList.toggle('on',lit.includes(i)));lr.querySelector('.ln').textContent=linkMax()?'링크 MAX':`링크 Lv.${lit.length-1}`;lr.classList.toggle('max',linkMax())}
-  const pc=[];if(P.arche>0)pc.push(['vio',`아르케 해방 ${Math.ceil(P.arche)}초`]);if(P.fear>0)pc.push(['vio','공포']);if(P.bind>0)pc.push(['red','사슬']);if(P.crit>0)pc.push(['gry',`설계 ×2 (${P.crit})`]);if(P.immune)pc.push(['gry','공포 면역']);if(P.weapon==='ter')pc.push(['vio','테로르 장착']);
+  const wr=$('wpnRow');if(wr){const l=ownedWeapons(),cur=P.arche>0?'arche':heldWeapon(),all=linkMax()&&!DEF.phases&&!l.includes('arche')?l.concat(['arche']):l,pc=document.body.classList.contains('pc');
+    const key=all.join(',')+'|'+cur+'|'+pc;if(wr.dataset.k!==key){wr.dataset.k=key;wr.style.display=all.length>1?'':'none';
+      wr.innerHTML=all.map((k,i)=>{const c=EGO[k]?EGO[k].col:k==='sentia'?[.6,.9,1]:k==='sensus'?[1,.65,.35]:k==='void'?[.6,.45,.9]:[.8,.65,1];const rgb=`rgb(${c.map(v=>Math.round(v*255)).join(',')})`;
+        return `<span class="${k===cur?'on':''}${k==='arche'?' ar':''}" style="--c:${rgb}"${l.includes(k)?` data-i="${i}"`:''}>${pc&&i<9&&l.includes(k)?`<i>${i+1}</i>`:''}${WNAME[k]}</span>`}).join('')}}
+  const pc=[];if(P.arche>0)pc.push(['vio',`아르케 해방 ${Math.ceil(P.arche)}초`]);if(P.fear>0)pc.push(['vio','공포']);if(P.bind>0)pc.push(['red','사슬']);if(P.crit>0)pc.push(['gry',`설계 ×2 (${P.crit})`]);if(P.immune)pc.push(['gry','공포 면역']);if(isEgo())pc.push(['vio',EGO[P.weapon].name+' 장착']);
   $('pChips').innerHTML=pc.map(c=>`<span class="chip ${c[0]}">${c[1]}</span>`).join('');
-  const mode=skillMode(),skName=mode==='reson'?SKILL.reson.ter.btn:SKILL[mode].btn;
+  const mode=skillMode(),skName=mode==='reson'?SKILL.reson[P.weapon].btn:SKILL[mode].btn;
   document.querySelectorAll('[data-k="void"]').forEach(b=>{b.classList.toggle('ready',P.void>=40);b.classList.toggle('off',P.void<40)});
-  const cdMain=P[skillCdKey(mode)];
+  const cdMain=P[skillCdKey(mode)]||0;
   document.querySelectorAll('[data-k="skill"]').forEach(b=>{b.classList.toggle('off',cdMain>0);const c=b.querySelector('.cd');if(c)c.textContent=cdMain>0?Math.ceil(cdMain):'';const n=b.querySelector('b');if(n)n.textContent=b.id==='tE'?skName.split(/[ ·]+/).pop():skName});
   document.querySelectorAll('[data-k="ult"]').forEach(b=>{b.classList.toggle('ready',P.ult>=100);b.classList.toggle('off',P.ult<100);b.style.setProperty('--u',P.ult)});
   document.querySelectorAll('[data-k="swap"] b').forEach(b=>b.textContent=WNAME[nextWeapon()])}
@@ -814,18 +933,18 @@ function render(){if(!E.resize())return;E.clear();
   for(const it of S.items){const c=ITEMS[it.type].col,y=.7+Math.sin(it.t*3)*.12,rot=it.t*2;
     E.mesh(E.geo('cone4'),E.m4.trs(it.x,y,it.z,0,rot,0,.32,.3,.32),{c,e:[c[0]*.5,c[1]*.5,c[2]*.5],outline:.02});
     E.mesh(E.geo('cone4'),E.m4.trs(it.x,y,it.z,Math.PI,rot,0,.32,.3,.32),{c,e:[c[0]*.5,c[1]*.5,c[2]*.5],outline:.02})}
-  if(P.arche>0)drawHalo('eden',P.x,P.y,P.z,P.drawYaw,Math.min(1,P.arche*1.5,(ARCHE.dur-P.arche)*3));
+  if(archeOn())drawHalo('eden',P.x,P.y,P.z,P.drawYaw,P.arche>0?Math.min(1,P.arche*1.5,(ARCHE.dur-P.arche)*3):1);
   if(P.resonT>0)drawHalo('gold',P.x,P.y,P.z,P.drawYaw,Math.min(1,P.resonT*2));
   for(const e of ENS)if(curId==='nesis'&&!e.dead)drawHalo('nesis',e.x,e.hop||0,e.z,e.yaw,fuseOn()||S.omen?1:.35,e.rig.scale);
   const pt=P.iframe>0?[.85,.85,1.25]:null;
-  P.rig.draw(P.x,P.y,P.z,P.drawYaw,{flash:P.flash>0?.2:0,tint:pt,emit:P.arche>0?[.07,.02,.12]:P.weapon==='ter'?[.06,0,.1]:null});
+  P.rig.draw(P.x,P.y,P.z,P.drawYaw,{flash:P.flash>0?.2:0,tint:pt,emit:archeOn()?[.07,.02,.12]:isEgo()?EGO[P.weapon].col.map(v=>v*.08):null});
   for(const e of ENS){if(e.alpha<=0)continue;let fl=e.flash>0?.18:0,emit=null,tint=null;
     if(e.state==='wind'&&e.att){const p=.5+.5*Math.sin(S.time*18);emit=e.att.parry?[.22*p,.11*p,0]:[.28*p,0,.02*p]}
     if(e.state==='stun')tint=[.65,.65,.75];
     e.rig.draw(e.x,e.hop||0,e.z,e.yaw,{flash:fl,emit,tint,alpha:e.alpha})}
   for(const e of ENS)if(e.barrier&&!e.dead){const p=.55+.15*Math.sin(S.time*3);E.quad(E.geo('ring:0.86'),E.m4.trs(e.x,1,e.z,Math.PI/2,E.yawTo(e.x,e.z),0,1.25,1,1.35),E.tex.band,[.6,.4,1,p*.8],{add:1})}
   for(const it of S.items){const c=ITEMS[it.type].col;E.quad(E.geo('ctr'),E.m4.trs(it.x,.75,it.z,0,E.yawTo(it.x,it.z),0,1.2,1.2,1),E.tex.glow,[c[0],c[1],c[2],.45],{add:1})}
-  if(P.weapon==='ter')E.quad(E.geo('ctr'),E.m4.trs(P.x,P.y+1,P.z,0,E.yawTo(P.x,P.z),0,2.2,2.6,1),E.tex.glow,[.55,.2,.8,.28],{add:1});
+  if(isEgo()){const c=EGO[P.weapon].col;E.quad(E.geo('ctr'),E.m4.trs(P.x,P.y+1,P.z,0,E.yawTo(P.x,P.z),0,2.2,2.6,1),E.tex.glow,[c[0]*.8,c[1]*.7,c[2]*.8,.26],{add:1})}
   if(IN.atkDown&&!IN.heavyFired&&IN.atkT>.15&&grounded()){const k=Math.min(1,IN.atkT/HOLD),c=Weapons.trail(P.rig.weaponR);E.quad(E.geo('ctr'),E.m4.trs(P.x,1,P.z,0,E.yawTo(P.x,P.z),0,1.4+k,1.4+k,1),E.tex.glow,[c[0],c[1],c[2],.2+.35*k],{add:1})}
   if(S.fuse)for(const c of S.fuse.cores){if(c.dead)continue;const pul=1+.08*Math.sin(S.time*6+c.ph),y=1.2+Math.sin(S.time*2+c.ph)*.12,rot=S.time*1.5+c.ph,hp=c.hp/c.max;
     E.mesh(E.geo('sphere'),E.m4.trs(c.x,y,c.z,0,rot,0,.42*pul,.42*pul,.42*pul),{c:[1,.75,.5],e:[.6+c.flash*3,.35,.15],outline:.03,flash:c.flash>0?.3:0});
@@ -862,7 +981,7 @@ function loop(now){if(!S.running)return;let dt=Math.min(.05,(now-lastT)/1000);la
 function bot(q){const mode=tut?'smart':window.__AS_BOT;
   // 아이템·단죄
   const it=interactTarget();if(it&&(it.kind==='judge'||mode==='smart')){q.interact=1}
-  if(fuseOn()&&S.fuse.kind==='brand'&&mode==='smart'&&P.void>=40){const e=ENS[0];if(Math.hypot(e.x-P.x,e.z-P.z)<5.5){q.void=1;return}}
+  if(fuseOn()&&S.fuse.kind==='brand'&&mode==='smart'&&P.void>=40&&!(S.fuse.voidUsed>=FUSE.brandVoidUses)){const e=ENS[0];if(Math.hypot(e.x-P.x,e.z-P.z)<5.5){q.void=1;return}}
   if(fuseOn()){const c=nearestCore();if(c){const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz)||1;if(mode==='smart'&&P.void>=40&&d<4.5){q.void=1;return}if(d>2){q._wx=dx/d;q._wz=dz/d;if(d>5&&mode==='smart')q.dash=1}else{q._wx=0;q._wz=0;q.atk=1}return}}
   let e=target();if(!e||S.paused)return;
   const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz)||1;
@@ -870,15 +989,15 @@ function bot(q){const mode=tut?'smart':window.__AS_BOT;
     if(s===5){if(d>2.2){q._wx=dx/d;q._wz=dz/d;return}if(grounded()&&P.state!=='land')q.jump=1;else if(P.vy<1&&P.state==='air')q.plunge=1;return}
     if(s===2&&d<=2.2){q.heavy=1;return}}
   if(mode==='smart'){
-    if(!DEF.noJudge&&!DEF.tutorial&&e.hp<=e.max*.25){q._wx=dx/d;q._wz=dz/d;return}
+    if(!DEF.noJudge&&!DEF.tutorial&&e.hp<=e.max*(DEF.judgeAt||.25)){q._wx=dx/d;q._wz=dz/d;return}
     for(const t of S.tele){const a=t.a,en=t.e;if(!en.att)continue;const rem=a.wind-en.t;
       if(inShape(en,a,P.x,P.z,.6)&&rem<.22&&rem>0){let ax,az;if(a.shape==='circle'){ax=P.x-a._cx;az=P.z-a._cz}else{ax=-en.dir[1];az=en.dir[0]}const l=Math.hypot(ax,az)||1;q._wx=ax/l;q._wz=az/l;q.dodge=1;return}}
     if(P.ult>=100&&d<4)q.ult=1;
     if(P.void>=40&&(e.stacks>=2||e.barrier))q.void=1;
     if(P[skillCdKey(skillMode())]<=0&&d<3)q.skill=1;
-    if(curId==='phobia'&&P.weapon==='ter')q.swap=1;
+    if(curId==='phobia'&&isEgo())q.swap=1;
     if(curId==='teror'&&ctx.flags.teror&&P.weapon==='syn'&&P.sync<70)q.swap=1;
-    if(P.weapon==='ter'&&P.sync>=80)q.swap=1;
+    if(isEgo()&&P.sync>=80)q.swap=1;
     if(d<=2.1&&Math.random()<.04){q.heavy=1;return}
   }
   if(d>2.1){q._wx=dx/d;q._wz=dz/d;if(d>6&&mode==='smart')q.dash=1}else{q._wx=0;q._wz=0;q.atk=1}}
@@ -890,6 +1009,11 @@ window.Action={async run(id,c){ctx=c;
   if(ok&&!inputReady){setupInput();inputReady=true}
   if(!ok){return new Promise(res=>{const r=$('result');r.innerHTML='<h2>3D를 켤 수 없다</h2><p>이 브라우저에서 WebGL을 사용할 수 없어 전투를 건너뜁니다.</p><button class="tbtn" id="retry" style="width:200px">계속</button>';r.classList.add('on');$('retry').onclick=()=>{r.classList.remove('on');res()}})}
   return new Promise(res=>{resolveFn=res;start(id)})},
+  practice(k,v){if(!DEF||!DEF.practice)return PR;if(k){PR[k]=v;
+    if(k==='arche'){if(v){P.sister='arche';P.weapon='syn'}else if(P.sister==='arche'){P.sister='sentia'}edenWeapons();callout(v?'공허의 검 · 아르케':'아르케 해제','vio')}
+    if(k==='atk'){S.tele=[];for(const e of ENS)e.att=null,e.state='idle'}
+    if(k==='reset'){for(const e of ENS)e.hp=e.max;PR.log=[];P.hp=P.max}hud()}return PR},
+  dps(){const t=S.time,l=PR.log.filter(x=>t-x[0]<=5);PR.log=PR.log.filter(x=>t-x[0]<=30);return{dps5:Math.round(l.reduce((a,x)=>a+x[1],0)/5),last:PR.log.length?PR.log[PR.log.length-1][1]:0}},
   pause(v){if(S.running&&!S.mapPause)S.paused=v},closeMap,
   get running(){return S.running},
   get state(){return{P,ENS,DEF,tut,S}}};
