@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — assets.js  v0.13.0
+/* 액팅 소울 : 0 — assets.js  v0.13.1
    이미지 목록. 「자료실」(타이틀 화면)과 스토리·전투 연출이 이 목록을 씁니다.
    새 이미지를 넣을 때: img/<분류>/<id>.webp 로 저장하고 아래 해당 분류에 한 줄 추가하면 자료실에 나타납니다.
      chars   인물 (전신)          img/chars/
@@ -7,7 +7,7 @@
      emblems 감정 문장 · 결정     img/emblems/
      logos   파레스 · 무기 문장   img/logos/
    demo:1 은 제 0막~2막 체험판에 나오는 것(자료실에서 「체험판 등장」 표시). */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['assets.js']='0.13.0';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['assets.js']='0.13.1';
 window.ASSETS={
   labels:{chars:'인물',unitas:'감정의 우니타스',weapons:'무기',emblems:'감정 문장 · 결정',logos:'문장'},
   // 팀 이름·감정 문장. 이름이 정해지면 아래 name 만 바꾸면 됩니다.
@@ -66,7 +66,6 @@ window.ASSETS={
     {id:'lyra',name:'리라'},
     {id:'majes',name:'마제스'},
     {id:'metus',name:'매투스'},
-    {id:'mythos',name:'뮤토스'},
     {id:'miserus',name:'미세루스'},
     {id:'ventus',name:'벤투스'},
     {id:'sevitus',name:'세비투스'},
@@ -86,19 +85,11 @@ window.ASSETS={
     {id:'index',name:'인덱스'},
     {id:'gelida',name:'젤리다'},
     {id:'jubilo',name:'쥬빌로'},
-    {id:'kairos',name:'카이로스'},
     {id:'claustrum',name:'클라우스룸'},
     {id:'tremor',name:'트레모르'},
     {id:'tristitia',name:'트리스타티아'},
     {id:'tibor',name:'티보르'},
-    {id:'pathos',name:'파토스'},
-    {id:'pyros',name:'피로스'},
-    {id:'s2_nesis',name:'네시스 (시즌 2)'},
-    {id:'s2_nesis_2',name:'네시스 (시즌 2) · 2'},
-    {id:'s2_agent_m',name:'대행자 남 (시즌 2)'},
-    {id:'s2_agent_m2',name:'대행자 남 (시즌 2) · 2'},
-    {id:'s2_agent_f',name:'대행자 여 (시즌 2)'},
-    {id:'s2_agent_f2',name:'대행자 여 (시즌 2) · 2'}
+    {id:'pyros',name:'피로스'}
   ],
   weapons:[
     {id:'unknown_holy',name:'루미나스 (추정)'},
