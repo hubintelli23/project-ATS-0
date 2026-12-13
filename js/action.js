@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.13.1
+/* 액팅 소울 : 0 — action.js  v0.14.5
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.13.1';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.14.5';
 
 (function(){
 'use strict';
@@ -195,7 +195,7 @@ const sfx=t=>window.SFX&&SFX.play(t);
 function start(id){curId=id;DEF=DEFS[id];const st=Stages.build(DEF.stage);FX.clear();
   $('bg').className='layer bg-'+st.sky;
   P={x:0,y:0,vy:0,z:5,hp:100,max:100,void:id==='kardo'?0:20,sync:0,ult:id==='kardo'?0:30,weapon:'syn',state:'idle',t:0,combo:0,buf:0,iframe:0,dodgeCd:0,dashCd:0,parryT:0,
-     arche:0,resonT:0,cdA:0,cdB:0,cdX:0,sister:DEFS[id].phases?'void':DEFS[id].practice?'sentia':(ctx.partner==='A'?'sentia':'sensus'),look:false,cdV:0,fear:0,immune:false,shield:0,crit:0,skillCd:0,bind:0,flash:0,face:Math.PI,hitDone:false,lastDodge:-9,moved:0,jumps:0,rig:Avatars.create('eden')};
+     arche:0,resonT:0,cdA:0,cdB:0,cdX:0,sister:DEFS[id].phases?'void':DEFS[id].practice?'sentia':(ctx.partner==='A'?'sentia':'sensus'),look:false,cdV:0,fear:0,immune:false,shield:0,crit:0,skillCd:0,bind:0,flash:0,face:Math.PI,hitDone:false,lastDodge:-9,moved:0,jumps:0,rig:Avatars.create(edenId())};
   edenWeapons();
   ENS=[];const n=DEF.count||1;
   for(let i=0;i<n;i++){const a=n>1?(i-(n-1)/2)*.9:0;ENS.push({x:Math.sin(a)*5,z:-3-Math.cos(a)*2*(n>1?1:0),hp:DEF.hp,max:DEF.hp,state:'idle',t:0,cool:1.2+i*.6,stun:0,
@@ -261,6 +261,9 @@ const grounded=()=>P.y<=.001;
 function camFwd(){return[-Math.sin(CAM.yaw),-Math.cos(CAM.yaw)]}
 // 공격 방향: 가까운 적(6m) → 이동 방향 → 카메라 앞
 function aimFace(){const e=nearestCore(6)||nearest(6);if(e){P.face=Math.atan2(e.x-P.x,e.z-P.z);return e}if(Math.hypot(P.mx,P.mz)>.2)P.face=Math.atan2(P.mx,P.mz);else{const f=camFwd();P.face=Math.atan2(f[0],f[1])}return null}
+function edenId(){return (window.Settings&&Settings.get().gender==='f')?'eden_f':'eden'}
+// 설정에서 성별을 바꾸면 전투 중에도 바로 모델을 바꾼다
+function swapEden(){if(!P||!P.rig||P.rig.id===edenId())return;P.rig=Avatars.create(edenId());P.look=false;edenWeapons()}
 function edenWeapons(){const r=P.rig;edenLook();if(archeOn()){r.weaponR='arche';r.weaponL=null;return}if(isEgo()){r.weaponR=EGO[P.weapon].w;r.weaponL=null}else{r.weaponR=P.sister==='void'?'voidshade':P.sister;r.weaponL=null}}
 // 아르케 상태: 보라 눈 · 보라 머리카락 (등 뒤 헤일로는 렌더에서)
 function edenLook(){const on=archeOn();if(P.look===on)return;P.look=on;P.rig.recolor&&P.rig.recolor(on?{hair:[.42,.22,.72],eye:[.72,.45,1]}:null)}
@@ -410,15 +413,18 @@ const EGO={
   gel:{name:'젤리다',emo:'슬픔',w:'ego_gelida',col:[.6,.85,1],dom:'sorrow'},
   lum:{name:'루미나스',emo:'기쁨',w:'ego_luminas',col:[1,.9,.5],dom:'gold',W:{dmg:[9,9,11,17],time:[.3,.3,.34,.48],range:2.6,heavy:28,moves:['H1','H2','stab','spin']}},
   ven:{name:'벤투스',emo:'교만',w:'ego_ventus',col:[.6,1,.7],dom:'pride',W:{dmg:[8,9,10,18],time:[.3,.32,.34,.5],range:3.0,heavy:28,moves:['H2','H1','V','spin']}}};
+// 무기 심볼: 시너지아 · 공허는 무기 문장, 바디움 에고웨폰은 감정 문양
+const WICON={sentia:'logos/sentia',sensus:'logos/sensus',void:'logos/voidshard',arche:'logos/arche',ign:'emblems/anger',ter:'emblems/fear',gel:'emblems/sorrow',lum:'emblems/joy',ven:'emblems/pride'};
 const WNAME={void:'공허의 파편',sentia:'센티아',sensus:'센수스',ter:'테로르',ign:'이그니스',gel:'젤리다',lum:'루미나스',ven:'벤투스',arche:'아르케'};
 const isEgo=()=>P.weapon!=='syn';
 function ownedEgos(){if(DEF.tutorial)return[];const f=ctx.flags;return Array.isArray(f.egos)?f.egos.filter(k=>EGO[k]):(f.teror?['ter']:[])}
 // 지금 가진 무기 목록 (전환 순서: 센티아 → 센수스 → 테로르 → 이그니스 → 젤리다 → 루미나스 → 벤투스)
-function ownedWeapons(){const eg=['ter','ign','gel','lum','ven'].filter(k=>ownedEgos().includes(k));
+// 무기 순서: 센티아 → 센수스 → 이그니스 → 테로르 → 젤리다 → 루미나스 → 벤투스 → 공허의 파편(보이드셰이드) → 아르케
+function ownedWeapons(){const eg=['ign','ter','gel','lum','ven'].filter(k=>ownedEgos().includes(k));
   // 연습장: 모든 무기 (아르케는 연습장 창에서 켠다)
-  if(DEF.practice)return ['sentia','sensus','void'].concat(eg,PR.arche?['arche']:[]);
+  if(DEF.practice)return ['sentia','sensus'].concat(eg,['void'],PR.arche?['arche']:[]);
   // 네시스 전투 3페이즈: ① 공허의 파편 ② 돌아온 자매 + 공허의 파편 ③ 아르케 — 감정의 에고웨폰은 계속
-  if(DEF.phases){const sis=ctx.partner==='A'?'sentia':'sensus';return (S.phase>=3?['arche']:S.phase===2?[sis,'void']:['void']).concat(eg)}
+  if(DEF.phases){const sis=ctx.partner==='A'?'sentia':'sensus';return S.phase>=3?eg.concat(['arche']):S.phase===2?[sis].concat(eg,['void']):eg.concat(['void'])}
   const l=ctx.flags.reunited?['sentia','sensus']:[ctx.partner==='A'?'sentia':'sensus'];return l.concat(eg)}
 const archeHeld=()=>P.weapon==='syn'&&P.sister==='arche';
 const archeOn=()=>P.arche>0||archeHeld();
@@ -456,7 +462,7 @@ function sensusSkill(){callout(SKILL.sensus.name,'vio');sfx('heavy');burst('sens
 function stunE(en,t){if(en.lock||en.inv||en.dead)return;en.state='stun';en.stun=Math.max(en.stun||0,t);S.tele=S.tele.filter(q=>q.e!==en);en.att=null}
 /* 공명 베기 · 공포 — 그림자 처형 (테로르). 대상의 등 뒤에 이든의 그림자가 솟아 두 번 벤다 16 × 2,
    맞은 대상에 「공포 낙인」 5초 — 받는 피해 ×1.3. (일직선 · 원형이 아닌, 단일 대상 디버프) 동기화율 +20 */
-function resonSlash(){const R=SKILL.reson.ter;P.resonT=1.4;burst('fear',.9);callout(R.name,'vio');sfx('void');
+function resonSlash(){const R=SKILL.reson.ter;P.resonT=1.4;P.resonEm='fear';burst('fear',.9);callout(R.name,'vio');sfx('void');
   const t=skTarget(9);const cx=t?t.x:P.x+Math.sin(P.face)*3,cz=t?t.z:P.z+Math.cos(P.face)*3;const a=Math.atan2(cx-P.x,cz-P.z),bx=cx+Math.sin(a)*1.1,bz=cz+Math.cos(a)*1.1;
   FX.spawn('glow',{x:bx,y:1,z:bz,size:1.8,col:[.45,.1,.6],life:.6});FX.spawn('ring',{x:bx,z:bz,size:.4,grow:1.2,life:.5,col:[.7,.3,1]});
   for(let i=0;i<2;i++)later(.18+i*.2,()=>{FX.spawn('slash',{x:bx,y:1.1,z:bz,yaw:a+Math.PI,roll:i?.6:-.6,dir:i?-1:1,r:1.9,col:[.75,.2,.85],life:.22});sfx('hit');
@@ -468,14 +474,14 @@ function resonSlash(){const R=SKILL.reson.ter;P.resonT=1.4;burst('fear',.9);call
 function coneHit(r,ang,dmg,o={}){const fx=Math.sin(P.face),fz=Math.cos(P.face),cA=Math.cos(ang*Math.PI/360);const hit=[];
   for(const en of alive()){const dx=en.x-P.x,dz=en.z-P.z,d=Math.hypot(dx,dz);if(d<=r+.3&&(d<.8||(dx*fx+dz*fz)/d>=cA)){hitEnemy(en,dmg,Object.assign({weapon:P.weapon},o));hit.push(en)}}
   if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);if(d<=r+.4&&(d<.8||(dx*fx+dz*fz)/d>=cA))hitCore(c,dmg)}return hit}
-function resonAnger(){const R=SKILL.reson.ign;P.resonT=1.4;burst('anger',1);callout(R.name,'vio');sfx('heavy');const burnt=new Set();
+function resonAnger(){const R=SKILL.reson.ign;P.resonT=1.4;P.resonEm='anger';burst('anger',1);callout(R.name,'vio');sfx('heavy');const burnt=new Set();
   for(let w=0;w<2;w++)later(.05+w*.35,()=>{FX.spawn('slash',{x:P.x,y:1,z:P.z,yaw:P.face,roll:-.15,dir:w?-1:1,r:6,col:[1,.45,.15],life:.32});
     for(let k=1;k<=6;k++)FX.spawn('glow',{x:P.x+Math.sin(P.face)*k,y:.6,z:P.z+Math.cos(P.face)*k,size:1.4,col:[1,.4,.1],life:.35});shake(.2);sfx('heavy');
     for(const en of coneHit(6.5,110,18,{stagger:w===1}))burnt.add(en)});
   for(let t=1;t<=3;t++)later(.4+t,()=>{for(const en of burnt)if(!en.dead&&!en.lock&&!en.inv){hitEnemy(en,4,{weapon:'ign'});FX.spawn('spark',{x:en.x,y:1,z:en.z,n:4,col:[1,.5,.2],speed:2})}});
   P.sync=Math.min(100,P.sync+20)}
 /* 공명 베기 · 슬픔 (젤리다) — 발밑에 4.5m 얼음 장을 펼쳐 얼리고(20, 1.8초 동결), 0.7초 뒤 얼음이 깨지며 22. 동기화율 +20 */
-function resonSorrow(){const R=SKILL.reson.gel;P.resonT=1.4;burst('sorrow',1);callout(R.name,'vio');sfx('parry');const x=P.x,z=P.z;
+function resonSorrow(){const R=SKILL.reson.gel;P.resonT=1.4;P.resonEm='sorrow';burst('sorrow',1);callout(R.name,'vio');sfx('parry');const x=P.x,z=P.z;
   FX.spawn('ring',{x,z,size:.8,grow:4,life:.5,col:[.6,.85,1]});FX.spawn('vring',{x,y:1.2,z,size:2,life:.5,col:[.75,.92,1]});
   for(const en of alive())if(Math.hypot(en.x-x,en.z-z)<=4.8){hitEnemy(en,20,{weapon:'gel'});stunE(en,1.8)}
   if(fuseOn())for(const c of S.fuse.cores)if(!c.dead&&Math.hypot(c.x-x,c.z-z)<=4.8)hitCore(c,20);
@@ -483,14 +489,14 @@ function resonSorrow(){const R=SKILL.reson.gel;P.resonT=1.4;burst('sorrow',1);ca
   P.sync=Math.min(100,P.sync+20)}
 /* 공명 베기 · 기쁨 — 환희의 빛기둥 (루미나스). 이든은 제자리에서 검을 들어 올리고, 대상 자리에 하늘에서 빛기둥이 세 번 떨어진다
    (0.25초 간격, 반경 2.2m, 15 × 3). 기둥이 맞힐 때마다 이든 체력 2 회복. (돌진·순간이동 없음 — 센수스와 구분) 동기화율 +20 */
-function resonJoy(){const R=SKILL.reson.lum;P.resonT=1.4;burst('gold',1);callout(R.name,'vio');sfx('parry');
+function resonJoy(){const R=SKILL.reson.lum;P.resonT=1.4;P.resonEm='joy';burst('gold',1);callout(R.name,'vio');sfx('parry');
   const t=skTarget(10);FX.spawn('vring',{x:P.x,y:2.2,z:P.z,size:.8,life:.5,col:[1,.95,.6]});
   for(let i=0;i<3;i++)later(.2+i*.25,()=>{const tt=skTarget(10)||t;const cx=tt?tt.x+(i-1)*.5:P.x+Math.sin(P.face)*4,cz=tt?tt.z:P.z+Math.cos(P.face)*4;
     FX.spawn('beam',{x:cx,z:cz,col:[1,.92,.55],life:.35});FX.spawn('ring',{x:cx,z:cz,size:.5,grow:2,life:.35,col:[1,.9,.5]});FX.spawn('spark',{x:cx,y:.4,z:cz,n:10,col:[1,.9,.5],speed:5});sfx('heavy');shake(.15);
     if(hitAt(cx,cz,2.2,15,{weapon:'lum',stagger:i===2}))P.hp=Math.min(P.max,P.hp+2)});
   P.sync=Math.min(100,P.sync+20)}
 /* 공명 베기 · 교만 (벤투스) — 대상 자리에 진공 소용돌이. 0.18초마다 6 × 6으로 끌어당기며 베고, 끝에 터진다 14 = 50. 동기화율 +20 */
-function resonPride(){const R=SKILL.reson.ven;P.resonT=1.4;burst('pride',1);callout(R.name,'vio');sfx('void');const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*4,cz=t?t.z:P.z+Math.cos(P.face)*4;
+function resonPride(){const R=SKILL.reson.ven;P.resonT=1.4;P.resonEm='pride';burst('pride',1);callout(R.name,'vio');sfx('void');const t=skTarget(8);const cx=t?t.x:P.x+Math.sin(P.face)*4,cz=t?t.z:P.z+Math.cos(P.face)*4;
   FX.spawn('ring',{x:cx,z:cz,size:2.8,grow:-2,life:1.2,col:[.6,1,.7]});
   for(let i=0;i<6;i++)later(.1+i*.18,()=>{FX.spawn('slash',{x:cx,y:.9+i*.1,z:cz,yaw:i*1.05,roll:0,dir:1,r:2.4,col:[.6,1,.7],life:.18});sfx('hit');
     for(const en of alive()){const dx=cx-en.x,dz=cz-en.z,d=Math.hypot(dx,dz);if(d<=2.9){if(!en.lock&&d>.3){en.x+=dx/d*Math.min(.4,d);en.z+=dz/d*Math.min(.4,d)}hitEnemy(en,6,{weapon:'ven'})}}
@@ -642,20 +648,31 @@ function updateDomain(dt){let want='',w=0;
    이든: 보라색 5개 교차 고리와 검은 블랙홀 (아르케 해방)
    네시스: 플래티나·블루 계열 5개 수렴·융합 고리 (항상 희미하게, 흡융 전개 중 강하게)
    공명: 황금색 7개 재구성 고리 (에고웨폰으로 쓰는 공명 베기) */
-function haloAt(x,y,z,yaw,sc){return[x-Math.sin(yaw)*.34*sc,y+1.5*sc,z-Math.cos(yaw)*.34*sc]}
+// 헤일로 위치: 등 뒤(몸 중심에서 뒤로 0.6) · 어깨 높이
+function haloAt(x,y,z,yaw,sc){return[x-Math.sin(yaw)*.6*sc,y+1.48*sc,z-Math.cos(yaw)*.6*sc]}
+// 바디움 무기 능력: 등 뒤에 그 감정의 문양(img/emblems/<감정>.webp)이 떠오른다
+const EMB={};
+function embTex(k){let o=EMB[k];if(!o){o=EMB[k]={tx:null,im:new Image(),ok:false};o.im.onload=()=>o.ok=true;o.im.src='img/emblems/'+k+'.webp'}
+  if(!o.tx&&o.ok&&E.gl){try{o.tx=E.texFrom(o.im)}catch(e){}}return o.tx}
+function drawEmblem(k,x,y,z,yaw,a,g){const tx=embTex(k);const[hx,hy,hz]=haloAt(x,y,z,yaw,1);const H=.85*(.7+.3*g),W=H*(tx?tx.w/tx.h:1),bob=Math.sin((S.time||0)*2.2)*.03;
+  // 문양 뒤의 옅은 공허 빛
+  E.quad(E.geo('ctr'),E.m4.trs(hx,hy+bob,hz,0,E.yawTo(hx,hz),0,1.5*H,1.5*H,1),E.tex.glow,[.5,.22,.9,.45*a],{add:1});
+  if(tx)E.quad(E.geo('ctr'),E.m4.trs(hx,hy+bob,hz,0,yaw+Math.PI,0,W,H,1),tx,[1,1,1,.92*a],{depth:1,cut:.1})}
+['anger','fear','sorrow','joy','pride'].forEach(embTex);
+// 고리는 항상 등에 붙은 면(앞뒤 방향을 향함)에 그린다 — z 회전을 주면 고리 면이 옆으로 돌아가 버린다
 function drawHalo(kind,x,y,z,yaw,a,sc0=1){const t=S.time||0,[hx,hy,hz]=haloAt(x,y,z,yaw,sc0),H=Math.PI/2,sc=sc0*.58;
   if(kind==='eden'){
-    for(let i=0;i<5;i++){const ph=i*Math.PI*2/5;E.quad(E.geo('ring:0.9'),E.m4.trs(hx,hy,hz,H+.5*Math.sin(ph+t*.7),yaw,ph*.5+t*.35,.95*sc,1,.95*sc),E.tex.band,[.62,.35,1,.85*a],{add:1})}
-    E.quad(E.geo('ring:0.72'),E.m4.trs(hx,hy,hz,H,yaw,t*1.6,.62*sc,1,.62*sc),E.tex.band,[.85,.6,1,.7*a],{add:1});
+    for(let i=0;i<5;i++){const ph=i*Math.PI*2/5;E.quad(E.geo('ring:0.9'),E.m4.trs(hx,hy,hz,H+.22*Math.sin(ph+t*.7),yaw,0,.95*sc,1,.95*sc),E.tex.band,[.62,.35,1,.85*a],{add:1})}
+    E.quad(E.geo('ring:0.72'),E.m4.trs(hx,hy,hz,H,yaw,0,.62*sc,1,.62*sc),E.tex.band,[.85,.6,1,.7*a],{add:1});
     E.quad(E.geo('ctr'),E.m4.trs(hx,hy,hz,0,E.yawTo(hx,hz),0,1.6*sc,1.6*sc,1),E.tex.glow,[.5,.2,.9,.55*a],{add:1});
     E.mesh(E.geo('sphere'),E.m4.trs(hx,hy,hz,0,t,0,.3*sc,.3*sc,.3*sc),{c:[.02,0,.04],e:[0,0,0],outline:.025,oc:[.75,.5,1]})}
   else if(kind==='nesis'){
-    for(let i=0;i<5;i++){const f=((t*.35+i/5)%1),r=(1.15-f*.95)*sc;E.quad(E.geo('ring:0.88'),E.m4.trs(hx,hy,hz,H,yaw,f*2+i,r,1,r),E.tex.band,[i%2?.55:.86,i%2?.78:.88,1,a*(.25+.75*Math.sin(f*Math.PI))],{add:1})}
+    for(let i=0;i<5;i++){const f=((t*.35+i/5)%1),r=(1.15-f*.95)*sc;E.quad(E.geo('ring:0.88'),E.m4.trs(hx,hy,hz,H,yaw,0,r,1,r),E.tex.band,[i%2?.55:.86,i%2?.78:.88,1,a*(.25+.75*Math.sin(f*Math.PI))],{add:1})}
     E.quad(E.geo('ctr'),E.m4.trs(hx,hy,hz,0,E.yawTo(hx,hz),0,.9*sc,.9*sc,1),E.tex.glow,[.75,.85,1,.6*a],{add:1})}
-  else if(kind==='gold'){const rc=[1,.82,.35];
+  else if(kind==='reson'){const rc=[.66,.4,1]; // 시즌 1: 바디움 무기 능력의 헤일로는 공허의 보라색 (황금 공명 헤일로는 시즌 2)
     for(let i=0;i<7;i++){const ph=i*Math.PI*2/7,g=Math.min(1,(1.4-P.resonT)*2.5+.15),rr=(.45+.08*i)*g*sc;
-      E.quad(E.geo('ring:0.9'),E.m4.trs(hx,hy,hz,H+.7*Math.sin(ph-t*1.3)*(1-g*.6),yaw,ph+t*.6,rr,1,rr),E.tex.band,[rc[0],rc[1],rc[2],.85*a],{add:1})}
-    E.quad(E.geo('ctr'),E.m4.trs(hx,hy,hz,0,E.yawTo(hx,hz),0,1.4*sc,1.4*sc,1),E.tex.glow,[rc[0],rc[1]*.95,rc[2]*.9,.45*a],{add:1})}}
+      E.quad(E.geo('ring:0.9'),E.m4.trs(hx,hy,hz,H+.22*Math.sin(ph-t*1.3)*(1-g*.6),yaw,0,rr,1,rr),E.tex.band,[rc[0],rc[1],rc[2],.85*a],{add:1})}
+    E.quad(E.geo('ctr'),E.m4.trs(hx,hy,hz,0,E.yawTo(hx,hz),0,1.4*sc,1.4*sc,1),E.tex.glow,[.5,.22,.9,.5*a],{add:1})}}
 
 /* ═══════════════ 네시스 3페이즈 ═══════════════
    ① 공허의 파편(보이드 셰이드) + 감정의 에고웨폰  — 체력 100~70%
@@ -967,7 +984,7 @@ function hud(){const e=ENS.length>1?null:ENS[0];
   const wr=$('wpnRow');if(wr){const l=ownedWeapons(),cur=P.arche>0?'arche':heldWeapon(),all=linkMax()&&!DEF.phases&&!l.includes('arche')?l.concat(['arche']):l,pc=document.body.classList.contains('pc');
     const key=all.join(',')+'|'+cur+'|'+pc;if(wr.dataset.k!==key){wr.dataset.k=key;wr.style.display=all.length>1?'':'none';
       wr.innerHTML=all.map((k,i)=>{const c=EGO[k]?EGO[k].col:k==='sentia'?[.6,.9,1]:k==='sensus'?[1,.65,.35]:k==='void'?[.6,.45,.9]:[.8,.65,1];const rgb=`rgb(${c.map(v=>Math.round(v*255)).join(',')})`;
-        return `<span class="${k===cur?'on':''}${k==='arche'?' ar':''}" style="--c:${rgb}"${l.includes(k)?` data-i="${i}"`:''}>${pc&&i<9&&l.includes(k)?`<i>${i+1}</i>`:''}${WNAME[k]}</span>`}).join('')}}
+        return `<span class="${k===cur?'on':''}${k==='arche'?' ar':''}" style="--c:${rgb}"${l.includes(k)?` data-i="${i}"`:''}>${pc&&i<9&&l.includes(k)?`<i>${i+1}</i>`:''}<img src="img/${WICON[k]}.webp" alt=""><b>${WNAME[k]}</b></span>`}).join('')}}
   const pc=[];if(P.arche>0)pc.push(['vio',`아르케 해방 ${Math.ceil(P.arche)}초`]);if(P.fear>0)pc.push(['vio','공포']);if(P.bind>0)pc.push(['red','사슬']);if(P.crit>0)pc.push(['gry',`설계 ×2 (${P.crit})`]);if(P.immune)pc.push(['gry','공포 면역']);if(isEgo())pc.push(['vio',EGO[P.weapon].name+' 장착']);
   $('pChips').innerHTML=pc.map(c=>`<span class="chip ${c[0]}">${c[1]}</span>`).join('');
   const mode=skillMode(),skName=mode==='reson'?SKILL.reson[P.weapon].btn:SKILL[mode].btn;
@@ -1024,7 +1041,7 @@ function render(){if(!E.resize())return;E.clear();
     E.mesh(E.geo('cone4'),E.m4.trs(it.x,y,it.z,0,rot,0,.32,.3,.32),{c,e:[c[0]*.5,c[1]*.5,c[2]*.5],outline:.02});
     E.mesh(E.geo('cone4'),E.m4.trs(it.x,y,it.z,Math.PI,rot,0,.32,.3,.32),{c,e:[c[0]*.5,c[1]*.5,c[2]*.5],outline:.02})}
   if(archeOn())drawHalo('eden',P.x,P.y,P.z,P.drawYaw,P.arche>0?Math.min(1,P.arche*1.5,(ARCHE.dur-P.arche)*3):1);
-  if(P.resonT>0)drawHalo('gold',P.x,P.y,P.z,P.drawYaw,Math.min(1,P.resonT*2));
+  if(P.resonT>0)drawEmblem(P.resonEm||'fear',P.x,P.y,P.z,P.drawYaw,Math.min(1,P.resonT*2.5),Math.min(1,(1.4-P.resonT)*4));
   for(const e of ENS)if(curId==='nesis'&&!e.dead)drawHalo('nesis',e.x,e.hop||0,e.z,e.yaw,fuseOn()||S.omen?1:.35,e.rig.scale);
   const pt=P.iframe>0?[.85,.85,1.25]:null;
   P.rig.draw(P.x,P.y,P.z,P.drawYaw,{flash:P.flash>0?.2:0,tint:pt,emit:archeOn()?[.07,.02,.12]:isEgo()?EGO[P.weapon].col.map(v=>v*.08):null});
@@ -1105,6 +1122,7 @@ window.Action={async run(id,c){ctx=c;
     if(k==='reset'){for(const e of ENS)e.hp=e.max;PR.log=[];P.hp=P.max}hud()}return PR},
   dps(){const t=S.time,l=PR.log.filter(x=>t-x[0]<=5);PR.log=PR.log.filter(x=>t-x[0]<=30);return{dps5:Math.round(l.reduce((a,x)=>a+x[1],0)/5),last:PR.log.length?PR.log[PR.log.length-1][1]:0}},
   pause(v){if(S.running&&!S.mapPause)S.paused=v},closeMap,
+  setGender(){try{swapEden()}catch(e){console.error(e)}},
   get running(){return S.running},
   get state(){return{P,ENS,DEF,tut,S}}};
 })();

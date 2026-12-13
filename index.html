@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 액팅 소울 : 0 — index.html  v0.13.1 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
+<!-- 액팅 소울 : 0 — index.html  v0.14.5 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -117,6 +117,7 @@ button:focus-visible{outline:2px solid var(--void);outline-offset:2px}
 @keyframes breathe{50%{filter:drop-shadow(0 0 60px rgba(143,123,255,.55))}}
 #title .sub{font-family:var(--serif);color:#9c97ad;font-size:15px;letter-spacing:.2em;margin:-6px 0 46px}
 #title .menu{display:flex;flex-direction:column;gap:12px;width:220px}
+.tgender{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border:1px solid rgba(201,197,214,.25);background:rgba(15,12,26,.5);font-family:var(--serif);color:var(--silver);font-size:14px}.tgender .seg button{padding:5px 16px}
 .tbtn{padding:13px 0;font-family:var(--serif);font-size:17px;font-weight:700;border:1px solid rgba(201,197,214,.4);background:rgba(15,12,26,.6);color:var(--silver);border-radius:2px}
 .tbtn:active{background:rgba(59,42,122,.6)}
 .tbtn[disabled]{opacity:.35}
@@ -217,6 +218,8 @@ body.pc .pst{font-size:12px}
 .pst .ul i{background:linear-gradient(90deg,#8a6a20,#ffd36a)}
 .pst .sy i{background:linear-gradient(90deg,#4b2b6a,#c06bff)}
 #wpnRow{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px;max-width:330px}#wpnRow span{font-size:11px;line-height:1;padding:3px 5px;border:1px solid rgba(201,197,214,.18);border-radius:2px;color:#8c87a0;white-space:nowrap}#wpnRow span i{font-style:normal;font-size:9.5px;opacity:.7;margin-right:3px}#wpnRow span.on{color:#fff;border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c),0 0 8px var(--c)}#wpnRow span.ar{border-style:dashed}
+#wpnRow span{display:inline-flex;align-items:center;gap:3px}#wpnRow span b{font-weight:400}#wpnRow span img{width:15px;height:15px;object-fit:contain;flex:none}
+#act.xhold #wpnRow{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;max-width:min(620px,94vw);width:max-content;justify-content:center;gap:6px;margin:0;padding:14px 16px 12px;background:rgba(10,8,20,.82);border:1px solid rgba(201,197,214,.3);border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.6)}#act.xhold #wpnRow::after{text-align:center;margin-top:6px}#act.xhold #wpnRow span{flex-direction:column;gap:3px;padding:6px 5px 5px;min-width:52px;position:relative;background:rgba(15,12,26,.75)}#act.xhold #wpnRow span img{width:38px;height:38px;filter:drop-shadow(0 0 6px var(--c))}#act.xhold #wpnRow span i{position:absolute;top:2px;left:4px;margin:0}#act.xhold #wpnRow span b{font-size:11px}body.touch #act.xhold #wpnRow{max-width:94vw}body.touch #act.xhold #wpnRow span{min-width:44px}body.touch #act.xhold #wpnRow span img{width:30px;height:30px}
 #act.xhold #wpnRow span{border-color:rgba(255,200,120,.7);color:#f2e9ff}#act.xhold #wpnRow span i{opacity:1;color:#ffd88a;font-weight:700}#act.xhold #wpnRow::after{content:'X 길게 누름 · 숫자 키로 그 무기로 바로 전환';display:block;width:100%;font-size:11px;color:#ffd88a;margin-top:3px}
 #wpnRow span[data-i]{pointer-events:auto;cursor:pointer}
 body.touch #wpnRow{max-width:240px}body.touch #wpnRow span{font-size:10px;padding:2px 4px}
@@ -514,6 +517,7 @@ body.pc .spr.spirit{height:30%}
   <!-- 설정 (Esc) -->
   <div id="setOv" class="layer"><div class="setbox">
     <h2>설정</h2>
+    <div class="srow"><span>이든 성별<small style="display:block;color:#8c87a0;font-size:11.5px">스토리 그림 · 전투 모델이 함께 바뀜</small></span><div class="seg" data-set="gender"><button data-v="m">남</button><button data-v="f">여</button></div></div>
     <div class="srow"><span>소리</span><div class="seg" data-set="sound"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
     <div class="srow"><span>화면 흔들림</span><div class="seg" data-set="shake"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
     <div class="srow"><span>진동 (피격·화면 흔들림)<small style="display:block;color:#8c87a0;font-size:11.5px">안드로이드 휴대폰 지원 · 아이폰은 브라우저가 막음</small></span><div class="seg" data-set="vibe"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
@@ -564,11 +568,12 @@ body.pc .spr.spirit{height:30%}
       <button class="tbtn" id="tNew">처음부터</button>
       <button class="tbtn" id="tCont">이어하기</button>
       <button class="tbtn" id="tPrac" style="font-size:15px;font-weight:400">연습장</button>
+      <div class="tgender"><span>이든</span><div class="seg" data-set="gender"><button data-v="m">남</button><button data-v="f">여</button></div></div>
       <button class="tbtn" id="tGal" style="font-size:15px;font-weight:400">자료실</button>
       <button class="tbtn" id="tUpd" style="font-size:15px;font-weight:400">업데이트 기록</button>
     </div>
     <div id="verWarn"></div>
-    <div class="ver"><span id="verNo">v0.13.1</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 프롤로그 ~ 제 2막 에필로그</div>
+    <div class="ver"><span id="verNo">v0.14.5</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 프롤로그 ~ 제 2막 에필로그</div>
   </div>
 
   <div id="end" class="layer">
@@ -592,7 +597,7 @@ body.pc .spr.spirit{height:30%}
 <script>
 'use strict';
 /* ═══════════ 파일 확인 · 오류 표시 ═══════════ */
-const GAME_VERSION='0.13.1';
+const GAME_VERSION='0.14.5';
 const REQUIRED_FILES=['engine.js','effects.js','weapons.js','avatars.js','stages.js','assets.js','action.js'];
 function showError(msg){const b=document.getElementById('errBox');if(!b)return;b.textContent='오류 — '+msg;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),15000)}
 addEventListener('error',e=>{const f=(e.filename||'').split('/').pop();showError((e.message||'알 수 없는 오류')+(f?`\n파일: ${f} ${e.lineno||''}줄`:''))});
@@ -646,8 +651,8 @@ const BGFX=(()=>{const cv=$('fxCanvas'),cx=cv.getContext('2d');let P=[],cfg=null
 
 /* ═══════════ 등장인물 ═══════════ */
 const CHAR={eden:'img/chars/agent_m.webp',sentia:'img/chars/sentia.webp',sensus:'img/chars/sensus.webp',nesis:'img/chars/nesis_traveler.webp',kardo:'img/chars/kardo.webp',furor:'img/chars/furor.webp',teror:'img/chars/teror.webp',phobia:'img/chars/phobia.webp'};
-// 이든(대행자) 성별: 1막에서 고른다. 스토리 그림 · 전투 HUD 얼굴이 함께 바뀐다
-function applyGender(){const g=G.gender==='f'?'f':'m';CHAR.eden='img/chars/agent_'+g+'.webp';window.EDEN_IMG=CHAR.eden;
+// 이든(대행자) 성별: 타이틀 · 설정에서 바꾸거나 1막에서 고른다. 스토리 그림 · 전투 HUD 얼굴이 함께 바뀐다
+function applyGender(){const g=window.Settings?Settings.get().gender:'m';G.gender=g;CHAR.eden='img/chars/agent_'+g+'.webp';window.EDEN_IMG=CHAR.eden;
   if(sprites.eden){const im=sprites.eden.querySelector('img');if(im)im.src=CHAR.eden}const r=document.querySelector('#pRing img');if(r)r.src=CHAR.eden}
 const SPIRIT={sentia:1,sensus:1};
 const SPEAKER={'카르도':'kardo','센티아':'sentia','센수스':'sensus','이든':'eden','대행자':'eden','네시스':'nesis','푸로르':'furor','테로르':'teror','포비아':'phobia'};
@@ -1010,7 +1015,7 @@ async function runCmd(c){
   if(c.sys){$('vn').style.display='block';$('name').textContent='';logArr.push({name:'시스템',text:c.sys});if(skipping())return;await typeLine(c.sys,'sys');SFX.play('void');return waitTap()}
   if(c.card)return showCard(c.card[0],c.card[1]);
   if(c.choice){setSkip(false);G.partner=await choose(c.choice,c.opts);return}
-  if(c.gender){setSkip(false);G.gender=await choose(c.gender,c.opts);applyGender();return}
+  if(c.gender){setSkip(false);Settings.set('gender',await choose(c.gender,c.opts));return}
   if(c.setName){G.edenName=c.setName;return}
   if(c.flag){G.flags[c.flag]=1;if(c.flag==='teror')G.absorbed++;return}
   if(c.save){save();return}
@@ -1039,15 +1044,15 @@ addEventListener('mousemove',e=>{if(performance.now()-Mode.lastTouch>1200&&(e.mo
 addEventListener('keydown',()=>{if(performance.now()-Mode.lastTouch>1200)Mode.auto('pc')},{capture:true});
 
 /* ═══════════ 설정 (Esc) ═══════════ */
-window.Settings=(()=>{const D={sound:1,shake:1,vibe:1,assist:1,sens:1,invertY:0,quality:'high',mode:'auto'};
+window.Settings=(()=>{const D={sound:1,shake:1,vibe:1,assist:1,sens:1,invertY:0,quality:'high',mode:'auto',gender:'m'};
   let v=Object.assign({},D,store.get('as0_settings')||{});let openedAt=0;
   function apply(){SFX.on=!!v.sound;$('bSnd').textContent=SFX.on?'소리 켬':'소리 끔';if(window.AS3D)AS3D.pixelRatio=v.quality==='high'?2:1.25;
     if(v.mode!=='auto')Mode.set(v.mode);else Mode.set(Mode.cur||(matchMedia('(hover:hover) and (pointer:fine)').matches?'pc':'touch'));
-    document.querySelectorAll('#setOv [data-set]').forEach(el=>{const k=el.dataset.set;if(el.tagName==='INPUT')el.value=v[k];else el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(v[k])===b.dataset.v))})}
-  function set(k,val){v[k]=(k==='quality'||k==='mode')?val:Number(val);store.set('as0_settings',v);apply()}
-  document.querySelectorAll('#setOv .seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(seg.dataset.set,b.dataset.v);if(seg.dataset.set==='mode'&&b.dataset.v==='auto')Mode.cur=null,apply()}));
+    document.querySelectorAll('#setOv [data-set], #title [data-set]').forEach(el=>{const k=el.dataset.set;if(el.tagName==='INPUT')el.value=v[k];else el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(v[k])===b.dataset.v))})}
+  function set(k,val){v[k]=(k==='quality'||k==='mode'||k==='gender')?val:Number(val);store.set('as0_settings',v);apply();if(k==='gender'){applyGender();if(window.Action&&Action.setGender)Action.setGender()}}
+  document.querySelectorAll('#setOv .seg, #title .seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(seg.dataset.set,b.dataset.v);if(seg.dataset.set==='mode'&&b.dataset.v==='auto')Mode.cur=null,apply()}));
   document.querySelectorAll('#setOv input[data-set]').forEach(el=>el.oninput=()=>set(el.dataset.set,el.value));
-  const api={get:()=>({sens:v.sens,shake:v.shake?1:0,vibe:v.vibe?1:0,invertY:!!v.invertY,assist:!!v.assist,mode:v.mode}),
+  const api={get:()=>({gender:v.gender==='f'?'f':'m',sens:v.sens,shake:v.shake?1:0,vibe:v.vibe?1:0,invertY:!!v.invertY,assist:!!v.assist,mode:v.mode}),
     isOpen:()=>$('setOv').classList.contains('on'),
     open(){if(api.isOpen())return;openedAt=performance.now();$('setOv').classList.add('on');if(window.Action)Action.pause(true);try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}},
     close(){$('setOv').classList.remove('on');if(window.Action)Action.pause(false)},
@@ -1141,7 +1146,7 @@ const Gallery=(()=>{let cat='chars';
 
 /* ═══════════ 엔딩 ═══════════ */
 function showEnd(){$('vn').style.display='none';$('hud').style.display='none';
-  $('endStats').innerHTML=`<dt>함께한 시너지아</dt><dd>${G.partner==='A'?'센티아 (이성)':'센수스 (본성)'} → 합일</dd><dt>이든</dt><dd>${G.gender==='f'?'여':'남'}</dd><dt>계승한 사념</dt><dd>테로르, 포비아</dd><dt>쓰러진 횟수</dt><dd>${G.losses}</dd>`;
+  $('endStats').innerHTML=`<dt>함께한 시너지아</dt><dd>${G.partner==='A'?'센티아 (이성)':'센수스 (본성)'} → 합일</dd><dt>이든</dt><dd>${Settings.get().gender==='f'?'여':'남'}</dd><dt>계승한 사념</dt><dd>테로르, 포비아</dd><dt>쓰러진 횟수</dt><dd>${G.losses}</dd>`;
   $('end').classList.add('on');return new Promise(()=>{})}
 $('endBtn').onclick=()=>location.reload();
 
@@ -1153,6 +1158,7 @@ $('tCont').onclick=()=>{Master.setOn(false);const s=store.get('as0_save');if(!s)
   // 저장 위치 직전의 배경을 복원
   let b='black';for(let k=0;k<=s.i;k++)if(SCRIPT[k].bg)b=SCRIPT[k].bg;setBg(b);startFrom(s.i)};
 $('hud').style.display='none';
+applyGender();
 $('bSkip').onclick=e=>{e.stopPropagation();setSkip(!Skip.on)};
 addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&!e.repeat&&$('vn').style.display!=='none'&&$('title').style.display==='none'&&!$('act').classList.contains('on')&&!Settings.isOpen()){setSkip(!Skip.on)}});
 $('bAuto').onclick=e=>{e.stopPropagation();auto=!auto;$('bAuto').classList.toggle('on',auto);if(auto&&advanceResolve&&!typing){const r=advanceResolve;advanceResolve=null;r()}};

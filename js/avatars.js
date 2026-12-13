@@ -1,10 +1,11 @@
-/* 액팅 소울 : 0 — avatars.js  v0.13.1
+/* 액팅 소울 : 0 — avatars.js  v0.14.5
    아바타(캐릭터) 정의 + 관절 리그 + 동작(애니메이션)
 
    ■ 캐릭터를 바꾸거나 추가하는 법
      AVATARS 아래에 항목 하나를 추가한다.
        palette : 부위별 색 [R,G,B] (0~1)
-       hair    : 'short' | 'messy' | 'long' | 'pony' | 'none'
+       hair    : 'short' | 'messy' | 'long' | 'pony' | 'bun' | 'none'
+       slim    : true 이면 어깨·몸통을 가늘게 (여성 체형 임시)
        outfit  : 'longcoat' | 'jacket' | 'shirt' | 'dress' | 'wrap' | 'cloak'
        hood    : true 이면 후드
        weaponR / weaponL : weapons.js 의 무기 이름
@@ -13,7 +14,7 @@
        extra   : [관절, 도형, 위치, 회전, 크기, 색이름, {e:발광}] 추가 부품
      나중에 실제 3D 모델(glTF 등)로 바꿀 때는 Avatars.create 가 돌려주는
      객체의 play / update / draw 세 함수만 같은 이름으로 구현하면 된다. */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['avatars.js']='0.13.1';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['avatars.js']='0.14.5';
 
 (function(){
 'use strict';
@@ -24,6 +25,9 @@ const C=(r,g,b)=>[r/255,g/255,b/255];
 const AVATARS=window.AVATARS={
   eden:{name:'이든',hair:'short',outfit:'longcoat',weaponR:'sentia',
     palette:{skin:C(236,214,200),hair:C(28,28,34),eye:C(70,70,90),top:C(30,30,36),coat:C(22,22,28),sleeve:C(22,22,28),pants:C(26,26,32),boots:C(18,18,22),accent:C(120,110,150)}},
+  // 이든 (여) — 임시 모델: 검은 올림머리 번 + 일자 앞머리, 짙은 회색 터틀넥, 검은 롱코트
+  eden_f:{name:'이든',hair:'bun',outfit:'longcoat',weaponR:'sentia',scale:.95,slim:true,
+    palette:{skin:C(240,220,208),hair:C(26,26,32),eye:C(110,110,124),top:C(58,58,64),coat:C(22,22,28),sleeve:C(22,22,28),pants:C(24,24,30),boots:C(16,16,20),accent:C(120,110,150)}},
   kardo:{name:'카르도',hair:'pony',outfit:'shirt',weaponR:'kardo_wood',
     palette:{skin:C(214,180,150),hair:C(82,58,40),eye:C(70,50,40),top:C(150,136,108),sleeve:C(150,136,108),pants:C(84,62,44),boots:C(60,42,30),accent:C(120,100,70)},
     extra:[['chest','box',[0,.02,.12],[0,0,0],[.3,.24,.02],'apron']], paletteExtra:{apron:C(96,72,50)}},
@@ -76,6 +80,8 @@ function buildParts(cfg){const P=[];const add=(...a)=>P.push(a);const PI=Math.PI
     add('head','box',[0,.215,.1],[-.5,0,0],[.11,.07,.04],'hair');add('head','box',[.075,.2,.09],[-.45,0,-.25],[.08,.08,.04],'hair');add('head','box',[-.075,.2,.09],[-.45,0,.25],[.08,.08,.04],'hair');}
   if(h==='messy'){add('head','box',[.1,.16,.06],[0,0,.4],[.06,.14,.1],'hair');add('head','box',[-.1,.16,.06],[0,0,-.4],[.06,.14,.1],'hair');add('head','box',[0,.03,-.11],[0,0,0],[.26,.24,.07],'hair')}
   if(h==='long'){add('head','box',[0,-.08,-.11],[-.08,0,0],[.28,.5,.07],'hair');add('head','box',[.12,.04,-.02],[0,0,.08],[.05,.28,.12],'hair');add('head','box',[-.12,.04,-.02],[0,0,-.08],[.05,.28,.12],'hair2')}
+  if(h==='bun'){add('head','sphere',[0,.29,-.1],[0,0,0],[.15,.14,.15],'hair');add('head','cyl:1:1:8',[0,.23,-.08],[-.6,0,0],[.06,.06,.06],'hair');
+    add('head','box',[0,.215,.11],[-.25,0,0],[.25,.06,.035],'hair');add('head','box',[.125,.07,.02],[0,0,.05],[.035,.2,.08],'hair');add('head','box',[-.125,.07,.02],[0,0,-.05],[.035,.2,.08],'hair')}
   if(h==='pony'){add('head','cyl:.6:1:8',[0,-.16,-.15],[-.35,0,0],[.07,.22,.07],'hair')}
   if(cfg.hood){add('head','sphere',[0,.15,-.025],[0,0,0],[.33,.32,.33],cloak?'coat':'top');add('head','box',[0,-.03,-.12],[-.2,0,0],[.3,.22,.08],cloak?'coat':'top')}
   // 팔
@@ -88,6 +94,11 @@ function buildParts(cfg){const P=[];const add=(...a)=>P.push(a);const PI=Math.PI
     add('kn'+s,'limb',[0,0,0],[0,0,0],[.125,.43,.125],cfg.outfit==='wrap'?'boots':'pants');
     add('ft'+s,'box',[0,-.02,.05],[0,0,0],[.11,.08,.22],'boots');}
   for(const x of cfg.extra||[])P.push(x);
+  // 여성 체형 임시: 몸통 폭을 줄이고 팔다리를 가늘게
+  if(cfg.slim)for(const p of P){const j=p[0];
+    if(j==='chest'||j==='spine')p[4]=[p[4][0]*.86,p[4][1],p[4][2]*.94];
+    else if(j==='hips')p[4]=[p[4][0]*.92,p[4][1],p[4][2]];
+    else if(/^(sh|el|hd|th|kn)[LR]$/.test(j)&&p[1]!=='box')p[4]=[p[4][0]*.86,p[4][1],p[4][2]*.86]}
   return P}
 
 /* ═══════════ 동작 ═══════════ */
