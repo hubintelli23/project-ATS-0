@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.14.5
+/* 액팅 소울 : 0 — action.js  v0.14.6
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.14.5';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.14.6';
 
 (function(){
 'use strict';
@@ -167,20 +167,26 @@ function setupInput(){
   const map={shift:'dodge',q:'void',e:'skill',tab:'swap',' ':'jump',f:'interact'};
   // X: 짧게(0.25초 안에 떼면) 누르면 바로 옆 무기로. 길게 누르면 번호 선택 모드 — 누른 채 숫자(1~9)로 그 무기로 바로 바꾼다.
   //    번호 선택 모드에서 숫자 없이 떼면 무기는 그대로.
-  const XK={held:false,long:false,tm:0};
-  const xEnd=()=>{XK.held=false;XK.long=false;clearTimeout(XK.tm);$('act').classList.remove('xhold')};
+  //    길게 누른 채 마우스 휠을 굴리면 목록에서 고를 무기가 움직이고(아래 = 다음, 위 = 이전), X 를 떼는 순간 그 무기로 바뀐다.
+  const XK={held:false,long:false,tm:0,pick:-1,wt:0};
+  const markPick=()=>document.querySelectorAll('#wpnRow span').forEach(s=>s.classList.toggle('pick',s.dataset.i!==undefined&&+s.dataset.i===XK.pick));
+  const xEnd=()=>{XK.held=false;XK.long=false;XK.pick=-1;clearTimeout(XK.tm);$('act').classList.remove('xhold');markPick()};
+  addEventListener('wheel',e=>{if(!S.running||!XK.held||S.paused||mapOpen())return;e.preventDefault();
+    XK.long=true;$('act').classList.add('xhold');const now=performance.now();if(now-XK.wt<70)return;XK.wt=now;
+    const l=ownedWeapons(),n=l.length;if(n<2)return;const cur=XK.pick>=0?XK.pick:Math.max(0,l.indexOf(heldWeapon()));
+    XK.pick=(cur+(e.deltaY>0?1:-1)+n)%n;markPick();sfx&&sfx('ui')},{passive:false});
   addEventListener('keydown',e=>{if(!S.running)return;const k=e.key.toLowerCase();if(k==='tab'||k===' ')e.preventDefault();
     if(e.repeat)return;IN.keys[k]=1;if(window.Settings&&Settings.isOpen())return;if(S.paused&&k!=='m')return;
     if(k==='m'){mapOpen()?closeMap():openMap();return}
     if(mapOpen())return;
     const dg=/^Digit([1-9])$/.exec(e.code||'')||/^Numpad([1-9])$/.exec(e.code||'');
     if(k==='x'){XK.held=true;XK.long=false;clearTimeout(XK.tm);XK.tm=setTimeout(()=>{if(XK.held){XK.long=true;$('act').classList.add('xhold')}},250);return}
-    if(dg){if(XK.held){XK.long=true;$('act').classList.add('xhold')}selectWeapon(+dg[1]-1);return}
+    if(dg){if(XK.held){XK.long=true;XK.pick=-1;markPick();$('act').classList.add('xhold')}selectWeapon(+dg[1]-1);return}
     if(k==='p'&&DEF&&DEF.practice){window.dispatchEvent(new CustomEvent('as-practice'));return}
     if(k==='r'){rDown();return}
     if(map[k])press(map[k])});
   addEventListener('keyup',e=>{const k=e.key.toLowerCase();IN.keys[k]=0;
-    if(k==='x'&&XK.held){const lg=XK.long;xEnd();if(!lg&&S.running&&!S.paused&&!mapOpen())press('swap')}
+    if(k==='x'&&XK.held){const lg=XK.long,pk=XK.pick;xEnd();if(pk>=0&&S.running&&!S.paused)selectWeapon(pk);else if(!lg&&S.running&&!S.paused&&!mapOpen())press('swap')}
     if(k==='r')rUp()});
   addEventListener('blur',()=>{IN.keys={};atkRelease();xEnd();RK.held=false;clearTimeout(RK.tm);$('act').classList.remove('rhold')});
   // 무기 줄을 누르면(휴대폰 터치 포함) 그 무기로 바로 전환
