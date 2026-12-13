@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.12.1
+/* 액팅 소울 : 0 — action.js  v0.13.0
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.12.1';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.13.0';
 
 (function(){
 'use strict';
@@ -41,7 +41,7 @@ const S={running:false,paused:false,tele:[],items:[]};
 const PR={noCd:false,freeRes:true,god:true,atk:false,arche:false,log:[]};
 const opt=k=>!!((window.Master&&Master.on&&Master.opts[k])||(DEF&&DEF.practice&&PR[k]));
 let P,ENS,DEF,ctx,TS=1,hitstop=0,slowT=0,shakeT=0,curId,resolveFn,tut=null,cine=null,lastT=0;
-const ICON={eden:'img/eden.webp',nesis:'img/chars/nesis_executor.webp',sentia:'img/ic_sentia.webp',sensus:'img/ic_sensus.webp',kardo:'img/kardo.webp',phobia:'img/phobia.webp'};
+const ICON={get eden(){return window.EDEN_IMG||'img/eden.webp'},nesis:'img/chars/nesis_executor.webp',sentia:'img/ic_sentia.webp',sensus:'img/ic_sensus.webp',kardo:'img/kardo.webp',phobia:'img/phobia.webp'};
 
 /* ═══════════════ 적 정의 ═══════════════ */
 // mo: 동작 이름(avatars.js), shape: circle(r) / cone(range, ang) / line(len, w)
