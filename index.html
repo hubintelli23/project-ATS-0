@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 액팅 소울 : 0 — index.html  v0.14.7 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
+<!-- 액팅 소울 : 0 — index.html  v0.14.8 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -485,7 +485,9 @@ body.pc .spr.spirit{height:30%}
     <div class="srow"><span>공허·공명 무제한 (Q·R 항상 사용)</span><div class="seg" data-m="freeRes"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
     <div class="srow"><span>무적 (체력이 줄지 않음)</span><div class="seg" data-m="god"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
     <div class="srow"><span>시너지아</span><div class="seg" data-m="partner"><button data-v="A">센티아</button><button data-v="B">센수스</button></div></div>
-    <div class="mnote">전투 바로 가기와 「마스터 모드로 처음부터」는 타이틀 화면에서 열 수 있습니다.</div>
+    <h4 style="font-size:13px;color:#ffc27a;margin:14px 0 8px">스토리 장 바로 가기</h4>
+    <div class="mgrid" id="mChap"></div>
+    <div class="mnote">스토리 장 바로 가기는 어디서나 됩니다 (스토리 · 전투 중에는 화면을 다시 읽고 그 장부터 시작). 전투 바로 가기와 「마스터 모드로 처음부터」는 타이틀 화면에서 열 수 있습니다.</div>
     <div class="mjump">
     <h4 style="font-size:13px;color:#ffc27a;margin:14px 0 8px">전투 바로 가기</h4>
     <div class="mgrid">
@@ -573,7 +575,7 @@ body.pc .spr.spirit{height:30%}
       <button class="tbtn" id="tUpd" style="font-size:15px;font-weight:400">업데이트 기록</button>
     </div>
     <div id="verWarn"></div>
-    <div class="ver"><span id="verNo">v0.14.7</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 프롤로그 ~ 제 2막 에필로그</div>
+    <div class="ver"><span id="verNo">v0.14.8</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 프롤로그 ~ 제 2막 에필로그</div>
   </div>
 
   <div id="end" class="layer">
@@ -597,7 +599,7 @@ body.pc .spr.spirit{height:30%}
 <script>
 'use strict';
 /* ═══════════ 파일 확인 · 오류 표시 ═══════════ */
-const GAME_VERSION='0.14.7';
+const GAME_VERSION='0.14.8';
 const REQUIRED_FILES=['engine.js','effects.js','weapons.js','avatars.js','stages.js','assets.js','action.js'];
 function showError(msg){const b=document.getElementById('errBox');if(!b)return;b.textContent='오류 — '+msg;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),15000)}
 addEventListener('error',e=>{const f=(e.filename||'').split('/').pop();showError((e.message||'알 수 없는 오류')+(f?`\n파일: ${f} ${e.lineno||''}줄`:''))});
@@ -1108,6 +1110,16 @@ window.Master=(()=>{const D={skipStory:1,noCd:1,freeRes:1,god:0,partner:'A'};let
     else{try{await Action.run(id,{partner:G.partner,flags:G.flags,name:G.edenName,onLose:()=>G.losses++})}catch(err){await battleFail('전투를 시작하지 못했습니다: '+(err&&err.message||err))}}
     $('hud').style.display='none';$('title').style.display='flex';$('masterOv').classList.add('on')});
   $('mStory').onclick=()=>{$('masterOv').classList.remove('on');api.setOn(true);store.del('as0_save');G={i:0,partner:o.partner,edenName:'대행자',flags:{},losses:0,absorbed:0};startFrom(0)};
+  // 스토리 장 바로 가기: 대본의 장 카드(card)마다 버튼을 만들고, 그 장까지의 진행 상태(이름 · 합일 · 테로르)를 갖춰 시작한다.
+  //   타이틀에서는 바로 시작, 스토리 · 전투 중에는 진행 중인 장면을 깔끔하게 끊으려고 페이지를 다시 읽은 뒤 시작한다.
+  const chapState=i=>{const g={i,partner:o.partner,edenName:'대행자',flags:{},losses:0,absorbed:0};
+    for(let j=0;j<i;j++){const c=SCRIPT[j];if(c.setName)g.edenName=c.setName;if(c.flag){g.flags[c.flag]=1;if(c.flag==='teror')g.absorbed++}}return g};
+  const goChap=i=>{const onTitle=getComputedStyle($('title')).display!=='none'&&!(window.Action&&Action.running);
+    if(!onTitle){store.set('as0_mjump',{i});location.reload();return}
+    $('masterOv').classList.remove('on');api.setOn(true);setSkip(false);G=chapState(i);startFrom(i)};
+  $('mChap').innerHTML=SCRIPT.map((c,i)=>c.card?`<button class="tbtn" data-chap="${i}">${c.card[0]?c.card[0]+' · ':''}${c.card[1]}</button>`:'').join('');
+  $('mChap').querySelectorAll('[data-chap]').forEach(b=>b.onclick=()=>goChap(+b.dataset.chap));
+  api.pendingJump=()=>{const j=store.get('as0_mjump');if(!j)return false;store.del('as0_mjump');api.setOn(true);G=chapState(j.i);startFrom(j.i);return true};
   $('mClose').onclick=()=>api.close();
   // F2 또는 ` 키로 어디서나 열고 닫는다 (타이틀·스토리·전투). 설정 화면에는 나타나지 않는다.
   api.isOpen=()=>$('masterOv').classList.contains('on');
@@ -1153,6 +1165,7 @@ $('endBtn').onclick=()=>location.reload();
 /* ═══════════ 타이틀 / HUD ═══════════ */
 function startFrom(i){applyGender();$('title').style.display='none';$('hud').style.display='flex';SFX.play('void');play(i)}
 const sv=store.get('as0_save');$('tCont').disabled=!sv;
+setTimeout(()=>{try{Master.pendingJump()}catch(e){console.error(e)}},0);
 $('tNew').onclick=()=>{Master.setOn(false);setSkip(false);store.del('as0_save');G={i:0,partner:'A',edenName:'대행자',flags:{},losses:0,absorbed:0};startFrom(0)};
 $('tCont').onclick=()=>{Master.setOn(false);const s=store.get('as0_save');if(!s)return;G=s;
   // 저장 위치 직전의 배경을 복원
