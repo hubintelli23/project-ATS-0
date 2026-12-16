@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — avatars.js  v0.15.2
+/* 액팅 소울 : 0 — avatars.js  v0.16.0
    아바타(캐릭터) 정의 + 관절 리그 + 동작(애니메이션)
 
    ■ 캐릭터를 바꾸거나 추가하는 법
@@ -14,7 +14,7 @@
        extra   : [관절, 도형, 위치, 회전, 크기, 색이름, {e:발광}] 추가 부품
      나중에 실제 3D 모델(glTF 등)로 바꿀 때는 Avatars.create 가 돌려주는
      객체의 play / update / draw 세 함수만 같은 이름으로 구현하면 된다. */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['avatars.js']='0.15.2';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['avatars.js']='0.16.0';
 
 (function(){
 'use strict';
@@ -120,9 +120,11 @@ const ATK={
         B:{shL:[-2.7,0,.7],shR:[-2.7,0,-.7],elL:[0,0,0],elR:[0,0,0],chest:[-.25,0,0]}},
 };
 function attackPose(mo,k,rest){const a=ATK[mo]||ATK.H1;
-  if(k<.3)return mix(rest,a.A,ease(k/.3));
-  if(k<.55)return mix(a.A,a.B,ease((k-.3)/.25));
-  return mix(a.B,rest,ease((k-.55)/.45))}
+  // 준비 0~0.22 → 휘두름 0.22~0.42 (가장 빠른 순간에 타격 판정 0.36) → 0.42~0.6 끝자세에서 잠깐 멈춤 → 복귀
+  if(k<.22)return mix(rest,a.A,ease(k/.22));
+  if(k<.42){const s=(k-.22)/.2;return mix(a.A,a.B,s*s*(2-s))}
+  if(k<.6)return a.B;
+  return mix(a.B,rest,ease((k-.6)/.4))}
 function restPose(cfg,armed,armedL){const p={shL:[.05,0,.13],shR:armed?[-.28,0,-.12]:[.05,0,-.13],elR:armed?[-.55,0,0]:[-.1,0,0],elL:[-.1,0,0],hdR:armed?[-.85,0,0]:[0,0,0]};
   if(armedL)Object.assign(p,{shL:[-.28,0,.12],elL:[-.55,0,0],hdL:[-.85,0,0]});
   if(cfg.twoHand&&armed)Object.assign(p,{shR:[-.95,.25,-.05],elR:[-.75,0,0],hdR:[-.35,0,0]});

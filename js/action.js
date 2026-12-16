@@ -1,4 +1,4 @@
-/* 액팅 소울 : 0 — action.js  v0.15.2
+/* 액팅 소울 : 0 — action.js  v0.16.0
    3D 실시간 전투의 규칙: 입력(컴퓨터·휴대폰), 3인칭 백뷰 카메라, 보스 패턴, 판정,
    튜토리얼, 아이템, 지도, HUD.  그리는 일은 다른 파일이 맡는다.
      engine.js  : 3D 엔진       avatars.js : 캐릭터
@@ -17,7 +17,7 @@
      Space       점프 · Space+좌클릭 점프 공격 · Space+Ctrl+좌클릭 점프 강공격
      F           상호작용 (아이템 줍기 · 단죄)
      M           지도          Esc  설정 */
-(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.15.2';
+(window.AS_VERSIONS=window.AS_VERSIONS||{})['action.js']='0.16.0';
 
 (function(){
 'use strict';
@@ -40,7 +40,7 @@ const S={running:false,paused:false,tele:[],items:[]};
 /* ── 연습장 ── 허수아비 한 기. 체력이 10% 아래로 내려가면 다시 차오른다. P 키(휴대폰은 ⚙ 버튼)로 연습장 창 */
 const PR={noCd:false,freeRes:true,god:true,atk:false,arche:false,log:[]};
 const opt=k=>!!((window.Master&&Master.on&&Master.opts[k])||(DEF&&DEF.practice&&PR[k]));
-let P,ENS,DEF,ctx,TS=1,hitstop=0,slowT=0,shakeT=0,curId,resolveFn,tut=null,cine=null,lastT=0;
+let P,ENS,DEF,ctx,TS=1,hitstop=0,slowT=0,shakeT=0,kick={x:0,y:0,z:0},shakeClock=0,curId,resolveFn,tut=null,cine=null,lastT=0;
 const ICON={get eden(){return window.EDEN_IMG||'img/eden.webp'},nesis:'img/chars/nesis_executor.webp',sentia:'img/ic_sentia.webp',sensus:'img/ic_sensus.webp',kardo:'img/kardo.webp',phobia:'img/phobia.webp'};
 
 /* ═══════════════ 적 정의 ═══════════════ */
@@ -259,7 +259,10 @@ function inShape(e,a,px,pz,pad=.35){
   if(a.shape==='cone'){if(d>a.range+pad)return false;if(d<.9)return true;const dot=(dx*e.dir[0]+dz*e.dir[1])/d;return dot>=Math.cos((a.ang/2+12)*Math.PI/180)}
   if(a.shape==='line'){const t=dx*e.dir[0]+dz*e.dir[1];const perp=Math.abs(-dx*e.dir[1]+dz*e.dir[0]);return t>=-.5&&t<=a.len+pad&&perp<=a.w/2+pad}
   return false}
-function shake(t){shakeT=Math.max(shakeT,t*SET().shake);if(t>=.12)buzz(Math.round(15+t*110))}
+// 화면 흔들림: 트라우마 방식 (세게 맞을수록 제곱으로 커지고 빠르게 잦아듦). 랜덤 떨림 대신 부드러운 진동이라 덜 어지럽고 묵직하다.
+function shake(t){shakeT=Math.min(.9,Math.max(shakeT,t*SET().shake));if(t>=.12)buzz(Math.round(15+t*110))}
+// 카메라 밀림(킥): 타격 방향으로 카메라를 순간적으로 밀었다가 스프링처럼 돌아온다
+function camKick(dx,dz,amt){const l=Math.hypot(dx,dz)||1;amt*=SET().shake;kick.x+=dx/l*amt;kick.z+=dz/l*amt;kick.y-=amt*.35}
 // 진동: 피격·화면 흔들림에 맞춰 휴대폰을 울린다 (설정 「진동」, 안드로이드 크롬 등 지원 기기만)
 let buzzAt=0;function buzz(p){if(!SET().vibe||!navigator.vibrate)return;const now=performance.now();if(now-buzzAt<70)return;buzzAt=now;try{navigator.vibrate(p)}catch(err){}}
 function slow(t,s){slowT=t;TS=s}
@@ -286,9 +289,9 @@ function doAttack(){
   if(P.state==='atk'){P.buf=1;return}
   if(!(canAct()||P.state==='dash'))return;if(!grounded())return;
   const W=W_();const n=W.dmg.length;
-  P.combo=(P.comboWin>0)?(P.combo+1)%n:0;P.state='atk';P.t=0;P.hitDone=false;P.atkDur=W.time[P.combo];P.heavyAtk=false;
-  lungeTo(aimFace());sfx('ui')}
-function doHeavy(){if(!canAct()||!grounded())return;P.state='atk';P.t=0;P.hitDone=false;P.atkDur=.55;P.heavyAtk=true;P.combo=0;lungeTo(aimFace());sfx('heavy');
+  P.combo=(P.comboWin>0)?(P.combo+1)%n:0;P.state='atk';P.t=0;P.hitDone=false;P.swish=0;P.atkDur=W.time[P.combo];P.heavyAtk=false;
+  lungeTo(aimFace())}
+function doHeavy(){if(!canAct()||!grounded())return;P.state='atk';P.t=0;P.hitDone=false;P.swish=0;P.atkDur=.55;P.heavyAtk=true;P.combo=0;lungeTo(aimFace());sfx('heavy');
   callout('강공격','');FX.spawn('vring',{x:P.x,y:1.1,z:P.z,size:.8,life:.3,col:Weapons.trail(P.rig.weaponR)})}
 function lungeTo(e){if(e){const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>1.4&&d<5){P.lungeX=dx/d;P.lungeZ=dz/d;P.lunge=Math.min(d-1.3,1.4);return}}P.lunge=0}
 function attackHit(){
@@ -297,26 +300,36 @@ function attackHit(){
   FX.spawn('slash',{x:P.x,y:mo==='V'?1.15:1.05,z:P.z,yaw:P.face,roll:mo==='V'?Math.PI/2:(mo==='H2'?.22:-.22),dir:mo==='H2'?-1:1,r:(heavy?3.4:W.range*.95),col,life:heavy?.32:.24});
   if(P.rig.weaponL&&mo!=='V')FX.spawn('slash',{x:P.x,y:.95,z:P.z,yaw:P.face,roll:mo==='H2'?-.35:.35,dir:mo==='H2'?1:-1,r:W.range*.85,col:Weapons.trail(P.rig.weaponL),life:.2});
   const fin=!heavy&&P.combo===W.dmg.length-1,spin=fin&&mo==='spin';
-  if(spin){FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face+Math.PI,roll:-.22,dir:1,r:W.range*.95,col,life:.26});FX.spawn('ring',{x:P.x,z:P.z,size:1,grow:1.8,life:.35,col});shake(.12)}
-  else if(fin){FX.spawn('ring',{x:P.x+fx0*1.4,z:P.z+fz0*1.4,size:1.2,grow:1.5,life:.35,col});shake(.15)}
-  if(heavy){FX.spawn('ring',{x:P.x+fx0*1.6,z:P.z+fz0*1.6,size:1.4,grow:1.4,life:.4,col});shake(.18)}
+  if(spin){FX.spawn('slash',{x:P.x,y:1.05,z:P.z,yaw:P.face+Math.PI,roll:-.22,dir:1,r:W.range*.95,col,life:.26});FX.spawn('ring',{x:P.x,z:P.z,size:1,grow:1.8,life:.35,col})}
+  else if(fin){FX.spawn('ring',{x:P.x+fx0*1.4,z:P.z+fz0*1.4,size:1.2,grow:1.5,life:.35,col})}
+  if(heavy){FX.spawn('ring',{x:P.x+fx0*1.6,z:P.z+fz0*1.6,size:1.4,grow:1.4,life:.4,col})}
   const range=(heavy?3.3:W.range)+(fin?.5:0)+(archeOn()?ARCHE.range:0),cosA=spin?-1:Math.cos((heavy?75:65)*Math.PI/180);let any=false;
   for(const e of alive()){const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>range+.4)continue;
     if(d>1&&(dx*fx0+dz*fz0)/d<cosA)continue;
     let dmg=heavy?W.heavy:W.dmg[P.combo];if(isEgo()&&P.sync>=80)dmg=Math.round(dmg*1.4);if(archeOn())dmg=Math.round(dmg*ARCHE.dmg);
-    hitEnemy(e,dmg,{weapon:P.weapon,stagger:heavy||fin});any=true}
+    hitEnemy(e,dmg,{weapon:P.weapon,stagger:heavy||fin,melee:heavy?3:fin?2:1});any=true}
   if(fuseOn())for(const c of S.fuse.cores){if(c.dead)continue;const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);if(d>range+.5)continue;if(d>1&&(dx*fx0+dz*fz0)/d<cosA)continue;hitCore(c,heavy?W.heavy:W.dmg[P.combo]);any=true}
+  // 타격감: 맞힌 순간에만 멈춤 · 흔들림 · 카메라 밀림 · 진동 (헛스윙은 조용히)
+  //   일반 1~3타 < 마무리 4타 < 강공격, 무거운 무기(테로르 · 이그니스 · 젤리다)는 한 단계 더 묵직하게
+  if(any){const big=heavy?2:fin?1:0,hw=isEgo()&&['ter','ign','gel'].includes(P.weapon)?.025:0;
+    hitstop=Math.max(hitstop,[.07,.11,.15][big]+hw);shake([.1,.2,.3][big]+hw*2);camKick(fx0,fz0,[.12,.22,.34][big]);
+    buzz([25,45,70][big]);if(big)slow([.1,.16][big-1],[.45,.3][big-1])}
   if(any){if(isEgo()){P.sync=Math.min(100,P.sync+(heavy?18:12));P.void=Math.min(100,P.void+4);gainUlt(heavy?8:3);if(P.sync>=100)erosion()}
     else{P.void=Math.min(100,P.void+(heavy?12:7));gainUlt(heavy?8:2)}
     if(tut&&tut.step===2&&heavy)tut.heavy++}
-  sfx(any?(heavy||fin||isEgo()?'heavy':'hit'):'ui')}
+  if(any)sfx(heavy?'impactH':fin||isEgo()?'impact2':'impact')}
 function hitEnemy(e,raw,o={}){
   if(e.lock||e.inv){num(e.x,DEF.H*.75,e.z,'무효','');e.flash=.05;return}
   let d=raw*(P.fear>0?.6:1)*(e.vuln>0?FUSE.vuln:1)*(e.dread>0?1.3:1);if(P.crit>0&&!o.noCrit){d*=2;P.crit--}
   if(e.barrier&&!o.pierce)d*=.5;d=Math.round(d);
   e.lastHitT=S.time;if(DEF.practice){PR.log.push([S.time,d]);if(PR.log.length>300)PR.log.shift()}
   const before=e.hp;e.hp-=d;const floor=DEF.noJudge?0:DEF.tutorial?e.max*.3:1;if(e.hp<floor)e.hp=floor;
-  e.flash=.09;hitstop=Math.max(hitstop,d>=25?.09:.05);shake(d>=25?.18:.08);
+  e.flash=o.melee?.14:.09;if(!o.melee){hitstop=Math.max(hitstop,d>=25?.09:.05);shake(d>=25?.18:.08)}
+  // 맞은 쪽: 몸 떨림(멈춤 동안) + 뒤로 밀림 (보스는 조금만)
+  {const dx=e.x-P.x,dz=e.z-P.z,l=Math.hypot(dx,dz)||1,boss=!DEF.light,m=o.melee||1;e.jit=.12+(m-1)*.05;
+   const push=(boss?[.06,.14,.22]:[.3,.7,1.1])[m-1];e.kbx=dx/l*push;e.kbz=dz/l*push;e.kbT=.12;
+   const ix=e.x-dx/l*.45,iz=e.z-dz/l*.45;FX.spawn('glow',{x:ix,y:DEF.H*.55,z:iz,size:.7+m*.25,col:[1,1,1],life:.08});
+   if(m>1)FX.spawn('vring',{x:ix,y:DEF.H*.55,z:iz,size:.4,life:.18,col:[1,1,1]})}
   num(e.x,DEF.H*.75,e.z,d,d>=25?'big':'');
   const hc=EGO[o.weapon]?EGO[o.weapon].col:Weapons.trail(P.rig.weaponR);FX.spawn('glow',{x:e.x,y:DEF.H*.55,z:e.z,size:1.1,col:hc});FX.spawn('spark',{x:e.x,y:DEF.H*.55,z:e.z,n:d>=25?10:6,col:hc,speed:4});
   if(DEF.light&&(o.stagger||(e.state==='wind'&&!e.att.heavy))){e.state='stag';e.t=0;S.tele=S.tele.filter(t=>t.e!==e);e.att=null}
@@ -807,7 +820,8 @@ function parried(e,a){sfx('parry');hitstop=.12;slow(.45,.25);P.parryT=0;P.state=
   if(tut&&tut.step===3)tut.parried++}
 function updateEnemy(e,dt){
   if(e.dead){e.t+=dt;e.alpha=Math.max(0,1-e.t*1.5);return}
-  e.flash=Math.max(0,e.flash-dt);
+  e.flash=Math.max(0,e.flash-dt);if(e.jit>0)e.jit=Math.max(0,e.jit-dt);
+  if(e.kbT>0){const s=Math.min(dt,e.kbT)/.12;e.x+=e.kbx*s;e.z+=e.kbz*s;e.kbT-=dt;const r=Math.hypot(e.x,e.z),lim=ARENA-1;if(r>lim){e.x*=lim/r;e.z*=lim/r}}
   if(curId==='furor'&&e.state!=='stun'&&!(P.arche>0)){e.stackT+=dt;if(e.stackT>4.5){e.stackT=0;if(e.stacks<6){e.stacks++;hud();if(e.stacks===3&&!e.flags.h3){e.flags.h3=1;tip(ctx.partner==='A'?'“열기 3중첩. 지금 지워.”':'“너무 뜨거워! 지금 「공허의 시야」!”')}}}}
   if(curId==='teror'&&!e.flags.eye&&e.state!=='stun'&&!(P.arche>0)){e.stackT+=dt;if(e.stackT>5.5){e.stackT=0;if(e.stacks<6){e.stacks++;hud()}}}
   if(curId==='phobia'&&e.brokenT>0){e.brokenT-=dt;if(e.brokenT<=0)hud()}
@@ -863,7 +877,8 @@ function update(dt){
   if(P.state==='idle'||P.state==='move'){if(ml>.12){P.x+=mx*spd*dt;P.z+=mz*spd*dt;if(!charging)P.face=Math.atan2(mx,mz);P.state='move';P.moved+=spd*dt*Math.min(1,ml)}else P.state='idle';
     if(charging){const e=nearest(6);if(e)P.face=Math.atan2(e.x-P.x,e.z-P.z)}}
   else if(P.state==='atk'){P.t+=dt;const k=P.t/P.atkDur;if(P.lunge&&k<.4){const s=P.lunge*dt/(P.atkDur*.4);P.x+=P.lungeX*s;P.z+=P.lungeZ*s}
-    if(!P.hitDone&&k>=(P.heavyAtk?.45:.4)){P.hitDone=true;attackHit()}
+    if(!P.swish&&k>=.22){P.swish=1;sfx(P.heavyAtk?'swingH':'swing')}
+    if(!P.hitDone&&k>=(P.heavyAtk?.42:.36)){P.hitDone=true;attackHit()}
     if(k>=1){P.state='idle';P.comboWin=P.heavyAtk?0:.35;if(P.buf){P.buf=0;doAttack()}}}
   else if(P.state==='dodge'){P.t+=dt;const sp=15*(1-P.t/.26);P.x+=P.dvx*sp*dt;P.z+=P.dvz*sp*dt;if(P.t>=.26)P.state='idle'}
   else if(P.state==='dash'){P.t+=dt;const sp=19*(1-P.t/.3);P.x+=P.dvx*sp*dt;P.z+=P.dvz*sp*dt;if(P.t>=.24)P.state='idle'}
@@ -1037,8 +1052,8 @@ function animate(dt){
 
 /* ═══════════════ 그리기 ═══════════════ */
 function render(){if(!E.resize())return;E.clear();
-  let sx=0,sy=0;if(shakeT>0){sx=R(-1,1)*shakeT*.5;sy=R(-1,1)*shakeT*.5}
-  E.camera(CAM.x+sx,CAM.y+sy,CAM.z,CAM.tx,CAM.ty,CAM.tz);E.begin();
+  let sx=0,sy=0,sz=0;if(shakeT>0){const tr=shakeT*shakeT*1.4,c=shakeClock;sx=tr*(Math.sin(c*61)+.5*Math.sin(c*97+1.3));sy=tr*(Math.sin(c*53+2.1)+.5*Math.sin(c*89));sz=tr*.5*Math.sin(c*71+.7)}
+  E.camera(CAM.x+sx+kick.x,CAM.y+sy+kick.y,CAM.z+sz+kick.z,CAM.tx+kick.x*.5,CAM.ty+kick.y*.5,CAM.tz+kick.z*.5);E.begin();
   Stages.drawSolid();
   FX.shadow(P.x,P.z,.7*Math.max(.4,1-P.y*.25));for(const e of ENS)if(!e.dead||e.alpha>.3)FX.shadow(e.x,e.z,.7*e.rig.scale);
   for(const t of S.tele){const e=t.e,a=t.a;if(e.att)FX.telegraph(e,a,clamp(e.t/a.wind,0,1))}
@@ -1054,7 +1069,8 @@ function render(){if(!E.resize())return;E.clear();
   for(const e of ENS){if(e.alpha<=0)continue;let fl=e.flash>0?.18:0,emit=null,tint=null;
     if(e.state==='wind'&&e.att){const p=.5+.5*Math.sin(S.time*18);emit=e.att.parry?[.22*p,.11*p,0]:[.28*p,0,.02*p]}
     if(e.state==='stun')tint=[.65,.65,.75];
-    e.rig.draw(e.x,e.hop||0,e.z,e.yaw,{flash:fl,emit,tint,alpha:e.alpha})}
+    const jx=e.jit>0?R(-1,1)*e.jit*.45:0,jz=e.jit>0?R(-1,1)*e.jit*.45:0;
+    e.rig.draw(e.x+jx,e.hop||0,e.z+jz,e.yaw,{flash:e.jit>0&&fl?.32:fl,emit,tint,alpha:e.alpha})}
   for(const e of ENS)if(e.barrier&&!e.dead){const p=.55+.15*Math.sin(S.time*3);E.quad(E.geo('ring:0.86'),E.m4.trs(e.x,1,e.z,Math.PI/2,E.yawTo(e.x,e.z),0,1.25,1,1.35),E.tex.band,[.6,.4,1,p*.8],{add:1})}
   for(const it of S.items){const c=ITEMS[it.type].col;E.quad(E.geo('ctr'),E.m4.trs(it.x,.75,it.z,0,E.yawTo(it.x,it.z),0,1.2,1.2,1),E.tex.glow,[c[0],c[1],c[2],.45],{add:1})}
   if(isEgo()){const c=EGO[P.weapon].col;E.quad(E.geo('ctr'),E.m4.trs(P.x,P.y+1,P.z,0,E.yawTo(P.x,P.z),0,2.2,2.6,1),E.tex.glow,[c[0]*.8,c[1]*.7,c[2]*.8,.26],{add:1})}
@@ -1088,6 +1104,7 @@ function camera(dt){CAM.lookT+=dt;
 function loop(now){if(!S.running)return;let dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(!S.paused){if(slowT>0){slowT-=dt;if(slowT<=0)TS=1}if(shakeT>0)shakeT=Math.max(0,shakeT-dt);
     if(hitstop>0)hitstop-=dt;else{update(dt*TS);animate(dt*TS)}camera(dt);overlay()}
+    shakeClock+=dt;const kd=Math.exp(-dt*14);kick.x*=kd;kick.y*=kd;kick.z*=kd;
   render();requestAnimationFrame(loop)}
 
 /* ═══════════════ 테스트용 자동 조종 ═══════════════ */
