@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 액팅 소울 : 0 — index.html  v0.16.0 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
+<!-- 액팅 소울 : 0 — index.html  v0.17.0 (타이틀 · 비주얼노벨 · 대본 · HUD) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -9,7 +9,7 @@
 <title>액팅 소울 : 0 — 3D 액션 체험판</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --ink:#0f0c1a;        /* 공허의 잉크 */
@@ -375,6 +375,184 @@ body.pc .spr.spirit{height:30%}
 
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media (min-width:700px){#stage{box-shadow:0 0 0 1px #1d1a28,0 0 80px rgba(0,0,0,.8)}}
+
+/* ════════════════════════════════════════════════════════════
+   UI 체계 v2 「단조」  (v0.17.0)
+   재가 내려앉은 쇠판 위에, 공허의 균열 하나로 '지금 여기'를 표시한다.
+   · 바탕: 따뜻한 잿빛 철판 (보라빛 남색 대신)      · 글씨: 뼈빛 흰색
+   · 선택·초점: 세로로 갈라진 공허 균열 한 줄       · 눌러야 할 것: 불씨 주황
+   · 상자 테두리 · 빛 번짐 · 둥근 알약 모양을 걷어내고, 글자 크기와 명암으로 위계를 만든다.
+   ════════════════════════════════════════════════════════════ */
+:root{
+  --ash0:#0c0a0e;   /* 가장 깊은 재 */
+  --ash1:#16131a;   /* 판 */
+  --ash2:#211d26;   /* 올라온 판 · 눌림 */
+  --ash3:#2d2833;
+  --line:rgba(237,230,218,.13);
+  --bone:#efe8dc;   /* 본문 */
+  --dust:#aaa2ad;   /* 보조 글씨 (판 위 대비 7:1 이상) */
+  --dim:#7b7480;
+  --void:#a08fff;   /* 균열 · 선택 */
+  --ember:#f2a65a;  /* 불씨 · 키 · 강조 숫자 */
+  --blood:#e0525c;
+  --ui:'IBM Plex Sans KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --sans:var(--ui);
+  --slit:3px;       /* 균열 두께 */
+}
+html,body{color:var(--bone);font-family:var(--ui)}
+button:focus-visible{outline:2px solid var(--void);outline-offset:3px}
+
+/* ── 공통 단추 ───────────────── */
+.tbtn{font-family:var(--ui);font-size:15px;font-weight:600;padding:12px 14px;border:0;border-radius:0;background:var(--ash2);color:var(--bone);letter-spacing:0;transition:background .12s,color .12s}
+.tbtn:hover{background:var(--ash3)}
+.tbtn:active{background:var(--ash3);color:#fff}
+.tbtn[disabled]{opacity:.35}
+.sbtns .tbtn:first-child{background:var(--bone);color:var(--ash0)}
+.sbtns .tbtn:first-child:hover{background:#fff}
+.kb{border:0;border-radius:3px;background:rgba(237,230,218,.14);color:var(--bone);font:600 11px/1.5 var(--ui)}
+
+/* ── 타이틀 ──────────────────── */
+#title{background:radial-gradient(70% 60% at 50% 34%,#1d1824 0%,#0f0d12 55%,#060507 100%);justify-content:flex-start;padding:min(9vh,80px) 24px 70px}
+#title img{width:min(86%,460px);filter:drop-shadow(0 6px 30px rgba(0,0,0,.7));animation:none}
+#title .sub{display:flex;gap:12px;align-items:baseline;margin:2px 0 min(6vh,48px);letter-spacing:.04em;color:var(--dust);font-size:14px}
+#title .sub b{font-family:var(--serif);font-weight:800;font-size:17px;color:var(--bone);letter-spacing:.12em}
+#title .menu{width:min(280px,100%);gap:2px;align-items:stretch}
+.tm{position:relative;display:block;width:100%;text-align:left;background:none;padding:11px 0 11px 22px;font-family:var(--serif);font-weight:700;font-size:18px;color:var(--dust);transition:color .15s,padding .15s}
+.tm::before{content:"";position:absolute;left:4px;top:50%;width:var(--slit);height:0;background:var(--void);transform:translateY(-50%);transition:height .15s;box-shadow:0 0 10px rgba(160,143,255,.6)}
+.tm:hover,.tm:focus-visible{color:var(--bone);background:none;padding-left:26px;outline:none}
+.tm:hover::before,.tm:focus-visible::before{height:22px}
+.tm.main{font-size:23px;font-weight:800;color:var(--bone)}
+.tm.main::before{height:26px}
+.menu:hover .tm.main:not(:hover)::before,.menu:focus-within .tm.main:not(:focus-visible)::before{height:0}
+.tm[disabled]{opacity:.3;pointer-events:none}
+.tgender{margin:12px 0 4px 22px;padding:0;border:0;background:none;font-family:var(--ui);font-size:13.5px;color:var(--dust);justify-content:flex-start;gap:14px}
+.tutil{display:flex;gap:18px;margin:14px 0 0 22px;padding-top:14px;border-top:1px solid var(--line)}
+.tutil .tm{width:auto;padding:4px 0;font-family:var(--ui);font-weight:500;font-size:14px}
+.tutil .tm::before{display:none}
+.tutil .tm:hover,.tutil .tm:focus-visible{padding-left:0;color:var(--bone);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--void)}
+#title .ver{display:flex;gap:14px;font-size:12px;color:var(--dim);letter-spacing:.02em}
+
+/* ── 고르기 (켬/끔 · 남/여 · 품질) : 테두리 없이 밑줄로 ── */
+.seg{border:0;border-radius:0;gap:2px;overflow:visible}
+.seg button{padding:5px 10px 4px;font-size:14px;color:var(--dim);border-bottom:2px solid transparent;transition:color .12s}
+.seg button:hover{color:var(--bone)}
+.seg button.on{background:none;color:var(--bone);font-weight:700;border-bottom-color:var(--void)}
+.tgender .seg button{padding:3px 8px 3px}
+
+/* ── 스토리 상단 단추 ────────── */
+#hud{gap:2px}
+#bSnd,#bMenu{display:none}           /* 소리 · 타이틀은 설정 안으로 */
+.hb{padding:6px 10px;font-size:13.5px;font-weight:500;border:0;border-radius:0;background:none;color:var(--dust);text-shadow:0 1px 4px #000;border-bottom:2px solid transparent}
+.hb:hover{color:var(--bone)}
+.hb.on{background:none;color:var(--bone);border-bottom-color:var(--void)}
+
+/* ── 대사창: 화면 아래를 가로지르는 띠 ── */
+#box,body.pc #box{left:0;right:0;width:auto;transform:none;bottom:0;min-height:0;border:0;border-radius:0;box-shadow:none;
+  padding:58px max(22px,calc(50% - 470px)) calc(26px + env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,rgba(9,7,11,.96) 0%,rgba(9,7,11,.9) 62%,rgba(9,7,11,0) 100%)}
+#name{position:static;display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:0;background:none;border:0;clip-path:none;
+  font-family:var(--serif);font-weight:800;font-size:19px;letter-spacing:.04em;color:var(--bone);text-shadow:0 1px 6px #000}
+#name::before{content:"";width:var(--slit);height:20px;background:var(--void);box-shadow:0 0 10px rgba(160,143,255,.55)}
+#text{font-size:17.5px;line-height:1.85;color:var(--bone);text-shadow:0 1px 3px rgba(0,0,0,.8);max-width:36em;min-height:3.7em}
+body.pc #text{font-size:20px;line-height:1.8}
+#text.narr{color:#d6cec6}
+#text.sys{font-family:var(--ui);font-weight:500;font-size:15px;color:var(--ember);text-align:left;letter-spacing:0}
+#next{right:max(24px,calc(50% - 460px));bottom:calc(22px + env(safe-area-inset-bottom));width:9px;height:9px;border-color:var(--dust)}
+@media (orientation:landscape) and (max-height:520px){#box{padding:40px 22px 14px}#text{font-size:15.5px}}
+
+/* ── 선택지 ──────────────────── */
+#choice{background:linear-gradient(90deg,rgba(6,5,8,.55),rgba(6,5,8,.86) 30%,rgba(6,5,8,.86) 70%,rgba(6,5,8,.55));gap:6px}
+#choice .q{font-size:19px;font-weight:700;color:var(--bone);margin-bottom:16px}
+.opt{position:relative;gap:16px;padding:14px 18px 14px 22px;border:0;border-radius:0;background:var(--ash1);transition:background .12s,padding .15s}
+.opt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--slit);background:transparent;transition:background .12s}
+.opt:hover,.opt:focus-visible{background:var(--ash2);padding-left:26px;outline:none}
+.opt:hover::before,.opt:focus-visible::before,.opt:active::before{background:var(--void)}
+.opt:active{background:var(--ash3);border:0}
+.opt img{width:48px;height:48px}
+.opt b{font-size:18px;color:var(--bone)}
+.opt span{font-size:13.5px;color:var(--dust);line-height:1.5}
+
+/* ── 알림 · 막 카드 · 기록 ───── */
+#toast{background:rgba(12,10,14,.94);border:0;border-left:var(--slit) solid var(--ember);text-align:left;color:var(--bone);font-size:14.5px;min-width:min(78%,420px);padding:14px 18px}
+#card .act{color:var(--dust);letter-spacing:.24em}
+#card .rule{width:var(--slit);height:34px;margin-top:20px;background:var(--void);box-shadow:0 0 12px rgba(160,143,255,.7)}
+#log{background:rgba(8,6,10,.97);padding:70px max(20px,calc(50% - 380px)) 30px}
+#log p{font-size:16px;color:#d6cec6}
+#log p b{font-family:var(--serif);font-size:14px;font-weight:800;color:var(--bone);margin-bottom:2px}
+#logClose{right:20px}
+
+/* ── 겹창 (설정 · 지도 · 마스터 · 연습장 · 기록 · 자료실) ── */
+#mapOv,#setOv,#updOv,#masterOv,#pracOv,#galOv{background:rgba(6,5,8,.78)}
+.mapbox,.setbox{background:var(--ash1);border:0;border-radius:0;box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 0 0 1px var(--line);
+  clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);padding:22px 24px 20px;width:min(600px,100%)}
+.setbox h2,.maphead b{font-family:var(--serif);font-weight:800;font-size:22px;color:var(--bone)}
+.setbox h2{margin-bottom:8px}
+.maphead{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.maphead span{color:var(--dust);font-size:13px}
+.srow{padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--bone)}
+@media (max-height:760px){.srow{padding:8px 0}.setbox h2{margin-bottom:2px}}
+.srow small{color:var(--dust)!important;font-size:12.5px!important;margin-top:2px}
+.srow input[type=range]{accent-color:var(--void)}
+.setbox details{font-size:13.5px;color:var(--dust)}
+.setbox summary{font-family:var(--ui);font-weight:600;font-size:15px;color:var(--bone);padding:12px 0 6px}
+.ktab td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);line-height:1.55;vertical-align:top}
+.ktab td:first-child{color:var(--ember);font-weight:600}
+.sbtns{margin-top:20px}
+.tb{font-size:13px;font-weight:500;padding:6px 10px;border:0;border-radius:0;background:rgba(12,10,14,.72);color:var(--bone)}
+.tb:hover{background:var(--ash2)}
+#masterOv .mkey{border:0;background:rgba(242,166,90,.16);color:var(--ember)}
+#masterOv h4{color:var(--ember)!important;font-weight:600}
+.mgrid .tbtn{font-size:14px;font-weight:500;padding:11px 8px}
+.mgrid .tbtn.ext{box-shadow:inset var(--slit) 0 0 var(--void)}
+.upd h3 small{color:var(--dust)}.upd p{color:#d6cec6}.upd h4{color:var(--ember)}
+.galtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dust);font-size:14px}
+.galtabs button.on{background:none;color:var(--bone);border-bottom-color:var(--void)}
+.gcell{border:0;border-radius:0;background:var(--ash2)}
+.gcell:hover{background:var(--ash3)}
+.gcell i{border:0;background:rgba(242,166,90,.16);color:var(--ember)}
+
+/* ── 전투 화면: 3D 위에서도 읽히게 ── */
+.ab .nm{font-size:21px;letter-spacing:.04em;text-shadow:0 2px 10px #000,0 0 2px #000}
+.ab .sb{font-size:12.5px;color:#ddd5cc;text-shadow:0 1px 4px #000,0 0 2px #000}
+.ab .hn{font-size:12px;color:var(--bone)}
+.bar{height:8px;border:0;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(237,230,218,.16)}
+.bar i{background:linear-gradient(90deg,#8c2633,var(--blood))}
+.bar .lag{background:#f3e4d6}
+.chip{font-size:12px;border-radius:0;border-width:0 0 0 2px;background:rgba(10,8,12,.8);padding:2px 8px}
+/* 이든 상태: 뒤에 그늘을 깔아 밝은 배경(대장간 불빛)에서도 숫자가 보이게 */
+.pl{isolation:isolate}
+.pl::before{content:"";position:absolute;inset:-26px -40px -22px -30px;z-index:-1;background:radial-gradient(closest-side,rgba(5,4,7,.62),rgba(5,4,7,0));pointer-events:none}
+.pst{font-size:12px;color:var(--bone);text-shadow:0 1px 3px #000,0 0 2px #000}
+body.pc .pst{font-size:13px}
+.pst .row span:last-child{font-variant-numeric:tabular-nums;color:var(--bone);font-weight:600}
+.pst .bar{height:6px}
+.ring{background:conic-gradient(var(--void) calc(var(--v)*1%),rgba(30,26,34,.92) 0)}
+.ring::before{box-shadow:none}
+#wpnRow span{font-size:12px;border:0;border-radius:0;background:rgba(10,8,12,.62);color:var(--dust);padding:3px 6px}
+#wpnRow span.on{color:#fff;background:var(--ash3);box-shadow:inset 0 -2px 0 var(--void)}
+#act.xhold #wpnRow{background:rgba(10,8,12,.9);border:0;border-radius:0;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 1px var(--line)}
+#act.xhold #wpnRow span{border:0;color:var(--bone)}
+#act.xhold #wpnRow span i{color:var(--ember)}
+#linkRow .ln{font-size:12px;color:var(--dust)}
+.sk{border:0;border-radius:6px;background:rgba(16,13,20,.9);box-shadow:inset 0 0 0 1px rgba(237,230,218,.18)}
+.sk b{font-family:var(--ui);font-weight:600;font-size:13px}
+.sk.ready{box-shadow:inset 0 0 0 2px var(--void),0 0 14px rgba(160,143,255,.45)}
+.sk.ult{border:0;box-shadow:inset 0 0 0 1px rgba(242,166,90,.5);background:conic-gradient(var(--ember) calc(var(--u,0)*1%),rgba(30,26,34,.94) 0)}
+.sk.ult.ready{box-shadow:0 0 18px rgba(242,166,90,.8)}
+.keys{font-size:12.5px;color:rgba(237,230,218,.75);background:rgba(8,6,10,.55);padding:4px 12px}
+.pb{border:0;background:rgba(16,13,20,.78);box-shadow:inset 0 0 0 1px rgba(237,230,218,.22)}
+.pb b{font-family:var(--ui);font-weight:600}
+.pb.ready{box-shadow:inset 0 0 0 2px var(--void),0 0 12px rgba(160,143,255,.5)}
+#tR{background:conic-gradient(var(--ember) calc(var(--u,0)*1%),rgba(30,26,34,.94) 0)}
+#prompt{border:0;border-left:var(--slit) solid var(--ember);border-radius:0;background:rgba(12,10,14,.9);font-family:var(--ui);font-weight:500}
+#atip{border:0;border-left:var(--slit) solid var(--void);border-radius:0;background:rgba(12,10,14,.92);font-size:14px}
+#atut{border:0;border-left:var(--slit) solid var(--ember);background:rgba(12,10,14,.92);font-size:14.5px}
+#atut small{color:var(--ember)}
+#mBadge{border:0;border-radius:0;background:rgba(242,166,90,.18);color:var(--ember)}
+.joyhint{color:rgba(237,230,218,.5)}
+/* 휴대폰 세로: 연습장 단추가 미니맵을 덮지 않게 */
+body.touch #bPrac{top:calc(166px + env(safe-area-inset-top));right:10px}
+#result h2,#end h2{color:var(--bone)}
 </style>
 </head>
 <body class="touch">
@@ -566,17 +744,16 @@ body.pc .spr.spirit{height:30%}
 
   <div id="title" class="layer">
     <img src="img/logo.webp" alt="액팅 소울 : 0">
-    <div class="sub">0의 시대 · 시즌 1 체험판</div>
-    <div class="menu">
-      <button class="tbtn" id="tNew">처음부터</button>
-      <button class="tbtn" id="tCont">이어하기</button>
-      <button class="tbtn" id="tPrac" style="font-size:15px;font-weight:400">연습장</button>
-      <div class="tgender"><span>이든</span><div class="seg" data-set="gender"><button data-v="m">남</button><button data-v="f">여</button></div></div>
-      <button class="tbtn" id="tGal" style="font-size:15px;font-weight:400">자료실</button>
-      <button class="tbtn" id="tUpd" style="font-size:15px;font-weight:400">업데이트 기록</button>
-    </div>
+    <div class="sub"><b>0의 시대</b><span>시즌 1 체험판</span></div>
+    <nav class="menu" aria-label="타이틀 메뉴">
+      <button class="tbtn tm main" id="tNew">처음부터</button>
+      <button class="tbtn tm" id="tCont">이어하기</button>
+      <button class="tbtn tm" id="tPrac">연습장</button>
+      <div class="tgender"><span>이든의 모습</span><div class="seg" data-set="gender"><button data-v="m">남</button><button data-v="f">여</button></div></div>
+      <div class="tutil"><button class="tbtn tm" id="tGal">자료실</button><button class="tbtn tm" id="tUpd">업데이트 기록</button></div>
+    </nav>
     <div id="verWarn"></div>
-    <div class="ver"><span id="verNo">v0.16.0</span> · 3D 액션 체험판 · 컴퓨터 · 휴대폰 · 프롤로그 ~ 제 2막 에필로그</div>
+    <div class="ver"><span id="verNo">v0.17.0</span><span>프롤로그부터 제 2막 에필로그까지</span></div>
   </div>
 
   <div id="end" class="layer">
@@ -600,7 +777,7 @@ body.pc .spr.spirit{height:30%}
 <script>
 'use strict';
 /* ═══════════ 파일 확인 · 오류 표시 ═══════════ */
-const GAME_VERSION='0.16.0';
+const GAME_VERSION='0.17.0';
 const REQUIRED_FILES=['engine.js','effects.js','weapons.js','avatars.js','stages.js','assets.js','action.js'];
 function showError(msg){const b=document.getElementById('errBox');if(!b)return;b.textContent='오류 — '+msg;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),15000)}
 addEventListener('error',e=>{const f=(e.filename||'').split('/').pop();showError((e.message||'알 수 없는 오류')+(f?`\n파일: ${f} ${e.lineno||''}줄`:''))});
@@ -706,7 +883,7 @@ const SCRIPT=[
  S('센티아','“대행자! 본질이 임계치를 넘었어! 이대로면 힘을 전부 잃는다고!”'),
  S('센수스','“주인, 그만해! 모두 사라져 버릴 거야!”'),
  S('대행자','“……후.”'),
- N('짧은 숨. 대행자가 한 걸음 더 내디디자 공허의 기둥이 두 배로 굵어졌다. 게이트가 줄어들고, 균열이 멈췄다. 인류가 숨을 돌릴 만큼의 시간.\n그는 힘을 ‘받은’ 자가 아니었다. 공허 그 자체였다. 그래서 그 대가도, 그가 치러야 했다.'),
+ N('짧은 숨. 대행자가 한 걸음 더 내디디자 공허의 기둥이 두 배로 굵어졌다. 게이트가 줄어들고, 균열이 멈췄다. 인류가 숨을 돌릴 만큼의 시간.\n대행자는 힘을 ‘받은’ 자가 아니었다. 공허 그 자체였다. 그래서 그 대가도, 대행자가 치러야 했다.'),
  fx('flash'),
  N('쿠아앙—! 게이트가 마지막으로 반발했다. 충격파가 대행자의 전신을 강타했다.\n양손의 시너지아가 단말마 같은 공명음을 내며 튕겨 나가, 서로 다른 방향으로 빛의 꼬리를 끌며 사라졌다.'),
  S('센티아','“대행자—!”'),
@@ -758,7 +935,7 @@ const SCRIPT=[
  S('카르도','“너를 ‘이든’이라 부르마. 그 녀석이 다 살지 못한 삶을, 네가 대신 살아 주는 거다.”'),
  {setName:'이든'},
  A(S('센티아','“이든……. 영감님, 그 이름에 담긴 마음이 너무 무겁잖아. 뭐, 이 인형한테는 평생 갚아도 모자랄 선물이네.”')),
- B(S('센수스','“영감님 마음이 엄청 뜨거워! 주인 텅 빈 속이 그 이름 하나로 막 근질근질해지는 것 같아. 헤헤, 이든! 좋다!”')),
+ B(S('센수스','“할아버지 마음이 엄청 뜨거워! 주인 텅 빈 속이 그 이름 하나로 막 근질근질해지는 것 같아. 헤헤, 이든! 좋다!”')),
  S('이든','“……이든.”'),
  N('처음으로 입 밖에 낸 이름. 아무 감정도 실리지 않은 목소리. 그래도 카르도는 그거면 됐다는 듯 고개를 끄덕였다.'),
  S('카르도','“뭘 찾아야 하는 모양인데, 지금 그 몸으로 내보냈다간 문 앞에서 죽는다. 이래 봬도 나도 예전엔 검 좀 휘둘렀다. 뒤뜰로 나와라.”'),
@@ -868,6 +1045,7 @@ const SCRIPT=[
  {art:['logos/sentia','logos/sensus'],cap:'시너지아 합일'},
  sys('시너지아의 힘을 되찾았습니다. 센티아 · 센수스 합일.\n새 기술 「합일 · 공명 베기」'),
  S('센티아','“이제 합쳐졌으니까 어디 안 가. 이든, 똑똑히 들어. 내 동생 또 잃어버리면 그땐 네 머릿속을 뒤집어 놓을 거야.”'),
+ S('이든','“……다시는 놓치지 않는다.”'),
  S('센수스','“헤헤, 언니가 주인 걱정 엄청 했대! 잘 때마다 주인 이름을 부르면서…….”'),
  S('센티아','“야! 입 안 다물어?!”'),
  S('이든','“……시끄럽군.”'),
@@ -924,7 +1102,7 @@ const SCRIPT=[
  show('nesis','r'),
  N('풀잎 몇 개를 쥔 네시스가 숨을 헐떡이며 돌아왔다.'),
  S('네시스','“이거…… 향을 맡으면 조금 나아질 거예요. 더 빨리 찾아왔어야 했는데…….”'),
- S('이든','“……고맙다. 상태는 이미 안정됐다. 다음 구역으로 이동한다.”'),
+ S('이든','“……상태는 이미 안정됐다. 다음 구역으로 이동한다.”'),
  S('네시스','“다행이에요. 정말로요.”'),
  N('네시스가 이든의 소매 끝을 조심스럽게 잡았다.\n포비아의 재가 아직 남은 바닥을 오래 바라보던 그녀의 눈빛만이, 그 손길과 어울리지 않았다.'),
  hide('nesis'),
@@ -936,7 +1114,7 @@ const SCRIPT=[
  S('이든','“정비가 필요해요. 그리고…… 소개할 이들이 있어요.”'),
  N('등에 멘 두 검에서 빛무리가 쏟아지며 센티아와 센수스가 모습을 드러냈다.'),
  show('sentia','l'), show('sensus','c'),
- A(S('센티아','“오랜만이네요, 카르도 영감님. 영감님이 손봐 준 칼날, 테로르랑 포비아를 뚫기엔 충분했어요. 방식은 여전히 고집스럽지만.”'),
+ A(S('센티아','“오랜만이야, 영감님. 영감님이 손봐 준 칼날, 테로르랑 포비아를 뚫기엔 충분했어. 방식은 여전히 고집스럽지만.”'),
    S('카르도','“허, 그 까칠한 주둥이는 여전하군. 주인은 감정이 없는데 무기가 주인 몫까지 성깔을 부리니 이든이 고생이 많겠어.”'),
    N('카르도의 시선이 이든의 등 뒤에 반쯤 숨은 센수스에게 갔다.'),
    S('카르도','“그리고 네가 그 동생이로구나. 이리 와 봐라, 안 잡아먹는다.”')),
@@ -944,7 +1122,7 @@ const SCRIPT=[
    S('센수스','“할아버지! 나 왔어! 주인이랑 무서운 괴물도 물리쳤어! 근데…… 할아버지, 손이 왜 이렇게 차가워?”'),
    S('카르도','“이 녀석, 여전하구나. 오느라 고생했다.”'),
    N('센티아가 팔짱을 끼고 대장간을 훑었다.'),
-   S('센티아','“여기가 이든이 다시 태어난 곳이라고요? 생각보다 훨씬…… 고전적이네요.”'),
+   S('센티아','“여기가 이든이 다시 태어난 곳이라고? 생각보다 훨씬…… 고전적이네.”'),
    S('카르도','“허, 네가 그 센티아로군. 소문대로 입에 면도날을 물고 태어났어.”')),
  N('이든의 시선이 선반에 빼곡한 에고웨폰들로 갔다. 5년 전에는 없던 것들.'),
  S('이든','“제가 쓸 무기는 충분해요. 왜 제가 없는 동안 이렇게 많은 무기를 벼리신 거예요?”'),
@@ -952,7 +1130,11 @@ const SCRIPT=[
  S('카르도','“공허의 균열이 마을 어귀까지 내려왔다! 너 혼자 세상 괴물을 다 잡을 순 없어. 마을 사람들 손에도 제 몸 지킬 칼 한 자루는 쥐여 줘야 할 거 아니냐.”'),
  N('카르도의 손이 잠시 떨렸다. 이든은 그것을 기록했지만, 이유는 묻지 않았다.'),
  S('카르도','“이든, 잘 들어라. 센수스는 네 마음을 울릴 거고, 센티아는 네 길을 닦을 거다. 저 녀석들을 무기가 아니라 영혼의 조각으로 여기게 되는 순간, 넌 비로소 사람이 되는 거야.”'),
- S('이든','“……알겠어요. 몸 조리하세요, 스승님.”'),
+ S('이든','“포비아가 말했어요. 집행자가 공들여 찾던 그릇이 저라고. 검은 가면들은 센수스도 가져가려 했고요.”'),
+ S('이든','“……그 집행자를 찾아서 끊을게요. 다시는 두 사람을 빼앗기지 않게.”'),
+ N('카르도의 망치가 허공에서 멈췄다가, 천천히 내려온다.'),
+ S('카르도','“……그래. 그게 네 녀석이 처음으로 스스로 정한 길이구나.”'),
+ S('이든','“……몸 조리하세요, 스승님.”'),
  hide('kardo','sentia','sensus'),
  N('이든이 나가고 문이 닫히자, 카르도가 화덕 옆에 주저앉아 젖은 눈가를 소매로 훔쳤다.\n화덕 불빛에 아들의 낡은 검 한 자루가 비쳤다.'),
  {end:1}
@@ -964,7 +1146,7 @@ const SCRIPT_FULL=[
  card("제 3막","우니타스의 타오르는 규율"),
  {save:1},
  bg("void"),
- N("발소리조차 안개에 먹히는 협곡. 네시스가 숨을 헐떡이며 이든의 소매를 붙잡는다."),
+ N("레파르토르 연대가 지나간 흔적을 쫓아 들어선 협곡, 침묵의 심연. 발소리조차 안개에 먹힌다. 네시스가 숨을 헐떡이며 이든의 소매를 붙잡는다."),
  show("nesis","l"),
  S("네시스","“이든 님…… 여기, 숨이…… 잘 안 쉬어져요.”"),
  N("안개 너머에서 두 개의 기척이 길을 막는다. 일자 앞머리 아래 보랏빛 눈을 한 여성, 티보르. 그 뒤로 보라 안감의 검은 후드 롱코트에 보라 장갑을 낀 매투스."),
@@ -1056,6 +1238,8 @@ const SCRIPT_FULL=[
  N("빛줄기가 이든의 어깨와 옆구리를 꿰뚫는다. 이든은 멈추지 않는다. 검이 레티아의 가슴을 가른다."),
  S("레티아","“아아…… 이럴 수는 없어. 나의 낙원이…… 집행자님, 저를 용서하소서…….”"),
  sys("기쁨의 성흔(레티아) 흡수 완료. 공허의 내벽에 두 번째 균열이 생깁니다."),
+ N("흡수 직후, 이든의 입꼬리가 제멋대로 올라간다. 웃을 이유가 없는데. 이든이 손등으로 입을 누른다. 낯선 근육이 경련처럼 떨린다."),
+ S("이든","(……이것이 기쁨인가. 내 것이 아닌데, 내 얼굴이 웃고 있다.)"),
  N("환상의 구름이 걷힌다. 수만 명의 강제된 웃음 뒤에 숨어 있던 절규가 이든의 머릿속으로 밀려든다."),
  hide("sensus"),
  show("eden","r"),
@@ -1099,7 +1283,7 @@ const SCRIPT_FULL=[
  S("카르도","“아니다. 너처럼 고운 아이가 저 인형 같은 녀석을 왜 따라다니나 싶어서.”"),
  N("네시스가 벽에 걸린 에고웨폰을 하나씩 천천히 훑는다."),
  S("네시스","“할아버지 무기는 참 따뜻하네요. 꼭 살아 있는 사람이 자기 온기를 나눠 준 것 같아요. 그쵸, 이든 님?”"),
- S("이든","“……응. 스승님이 만든 무기에는 마음이 담겨 있는 것 같아.”"),
+ S("이든","“……그래. 스승님의 무기에는 무언가가 담겨 있다. 그게 무엇인지는 모르지만.”"),
  N("네시스가 만족스럽게 웃는다. 이든의 소매를 붙잡고 나선다."),
  S("네시스","“할아버지, 안녕히 계세요! 이든 님은 제가 꼭 지킬게요!”"),
  N("문이 닫힌다. 카르도는 한참 동안 문을 바라본다."),
@@ -1146,7 +1330,7 @@ const SCRIPT_FULL=[
  show("nesis","l"),
  S("네시스","“이든 님, 아까 할아버지가 말한 ‘인형’이라는 거…… 기분 나쁘지 않았어요? 저는 이든 님이 세상에서 제일 살아 있는 것 같은데.”"),
  show("eden","r"),
- S("이든","“……스승님 말이 맞을지도 몰라. 나는 사람이라면 당연히 느껴야 할 걸 느끼지 못하니까.”"),
+ S("이든","“……스승님 말이 맞다. 나는 사람이라면 당연히 느껴야 할 것을 느끼지 못한다.”"),
  N("하늘을 뒤덮는 붉은 연기. 멀리서 비명이 들린다."),
  hide("nesis","eden"),
  bg("ruin"),
@@ -1191,7 +1375,7 @@ const SCRIPT_FULL=[
  N("이든의 전신에서 아지랑이 같은 열기가 피어오른다. 처음으로 이든이 이를 악문다."),
  S("이든","“크윽…… 속이, 타는 것처럼 뜨겁다.”"),
  N("뒤에서 타오르는 마을. 이든은 돌아보지 않는다. 하지만 검을 쥔 손에 들어간 힘이 쉽게 풀리지 않는다."),
- S("이든","(……이 감각. 노파의 손을 벨 때와 같다. 이것이 ‘증오’라는 기록인가.)"),
+ S("이든","(……이 감각. 노파를 붙잡은 손을 벨 때와 같다. 이것이 ‘증오’라는 기록인가.)"),
  N("네시스가 다가와 이든의 뜨거운 어깨에 조심스레 머리를 기댄다."),
  show("nesis","c"),
  S("네시스","“고생하셨어요, 이든 님. 저 사람들이 당신을 뭐라 부르든, 당신은 괴물이 아니에요. 그저 누구보다 강할 뿐이죠. 제가 있잖아요.”"),
@@ -1245,7 +1429,7 @@ const SCRIPT_FULL=[
  S("네시스","“히익, 아무것도 아니에요! 귀신 나오면 꼭 물리쳐 주세요!”"),
  hide("eden","nesis"),
  bg("void"),
- N("숲의 끝. 나무와 나무 사이를 팩팽하게 당긴 실처럼 푸른 안개가 이어져 있다. 거대한 검기의 장벽. 그 안에 거미줄에 걸린 듯 멈춘 폴른들이 보인다."),
+ N("숲의 끝. 나무와 나무 사이를 팽팽하게 당긴 실처럼 푸른 안개가 이어져 있다. 거대한 검기의 장벽. 그 안에 거미줄에 걸린 듯 멈춘 폴른들이 보인다."),
  N("안개 너머에서 이라가 걸어 나온다. 뒤로 티보르, 그리고 처음 보는 두 사람. 은백색 사이드 포니테일의 여린 여성 트리스타티아, 긴 남색 머리에 대검을 진 루구스."),
  show("ira","l"),
  S("이라","“다시 만났군. 여기가 이성의 감옥이다. 탑에서 쏟아지는 사념이 사람 사는 마을로 흘러들지 못하게 우리가 세운 경계지.”"),
@@ -1257,12 +1441,12 @@ const SCRIPT_FULL=[
  show("lugus","l"),
  S("루구스","(부드럽게 웃으며) “루구스야. 푸로르한테 얘기 많이 들었어. 그 사람이 술 한잔 살 만큼 마음에 들어 했다면 어떤 녀석일지 궁금했거든.”"),
  N("이라의 시선이 이든 뒤의 네시스에게 머문다. 트리스타티아가 네시스를 보고 미세하게 얼굴을 찡그린다."),
- S("트리스타티아","(작게) “……이상해요. 저 사람한테서 슬픔이 너무 많이 날어요. 그런데 얼굴은…… 웃고 있어요.”"),
- N("그때, 감옥의 푸른 안개가 폭풍에 걸린 실처럼 흰들린다. 멀리 탑 쪽에서 검은 물결이 밀려온다."),
+ S("트리스타티아","(작게) “……이상해요. 저 사람한테서 슬픔이 너무 많이 나요. 그런데 얼굴은…… 웃고 있어요.”"),
+ N("그때, 감옥의 푸른 안개가 폭풍에 걸린 실처럼 흔들린다. 멀리 탑 쪽에서 검은 물결이 밀려온다."),
  S("티보르","“……온다. 여느 때보다 크다.”"),
  hide("lugus"),
  show("ira","l"),
- S("이라","“레파르토르 연대다. 하급 바디움과 폴른. 성흔자를 셋이나 잃었으니 분풌이 났겠지. ……이든. 지나가고 싶으면 여기서 증명해. 우리와 나란히 서서.”"),
+ S("이라","“레파르토르 연대다. 하급 바디움과 폴른. 성흔자를 셋이나 잃었으니 분풀이 났겠지. ……이든. 지나가고 싶으면 여기서 증명해. 우리와 나란히 서서.”"),
  hide("tristitia"),
  show("eden","c"),
  S("이든","“……알겠다.”"),
@@ -1277,7 +1461,7 @@ const SCRIPT_FULL=[
  N("이든이 돌지 않고 검을 뒤로 찌른다. 티보르의 등을 노리던 폴른이 흩어진다."),
  show("lugus","c"),
  S("루구스","“하하, 좋아! 너 무슨 등에도 눈이 달렸어?”"),
- N("동이 틀 무렵. 마지막 바디움이 쓰러진다. 안개가 다시 팽팽하게 고정된다. 트리스타티아가 무릎을 꿇고 숨을 몰아쉼다. 손끝에서 피가 배어 나온다."),
+ N("동이 틀 무렵. 마지막 바디움이 쓰러진다. 안개가 다시 팽팽하게 고정된다. 트리스타티아가 무릎을 꿇고 숨을 몰아쉰다. 손끝에서 피가 배어 나온다."),
  hide("ira"),
  show("eden","l"),
  S("이든","“……다쳤나.”"),
@@ -1324,7 +1508,7 @@ const SCRIPT_FULL=[
  S("아우렌","“……그리고 그대. 길동무가 있는 것은 좋은 일이다. 다만, 감정을 숨기는 사람은 대개 하나를 더 숨기고 있더군.”"),
  hide("ira"),
  show("nesis","l"),
- S("네시스","(눈을 동그런게 뜨며) “네? 저요?”"),
+ S("네시스","(눈을 동그랗게 뜨며) “네? 저요?”"),
  N("아우렌은 더 묻지 않는다. 뒤돌아 안개 속으로 걸어간다. 우니타스 네 명이 뒤를 따른다. 이라가 잠시 돌아본다."),
  hide("eden"),
  show("ira","c"),
@@ -1375,7 +1559,7 @@ const SCRIPT_FULL=[
  N("젤리다가 검을 내리자 바닥이 얼어붙는다. 루구스의 대검이 얼음을 깨부수며 길을 연다."),
  S("젤리다","“느껴지느냐…… 얼음 속에 갇힌 자들의 영원한 고독이!”"),
  S("루구스","“느껴져! 그러니까 더 놓아 줄 수가 없는 거야!”"),
- N("이든의 검이 젤리다의 조끼를 바른다. 얼음의 검이 깨지며 맑은 소리를 낸다."),
+ N("이든의 검이 젤리다의 조끼를 가른다. 얼음의 검이 깨지며 맑은 소리를 낸다."),
  S("젤리다","“아아…… 결국 너도 삼켜지겠지. 그 끝없는 눈물의 바다 속에서…….”"),
  sys("고위 바디움 ‘젤리다’의 사념을 포획했습니다. 에고웨폰 ‘젤리다’를 쓸 수 있습니다."),
  hide("lugus","gelida"),
@@ -1412,7 +1596,7 @@ const SCRIPT_FULL=[
  hide("nesis"),
  show("tristitia","c"),
  S("트리스타티아","(다가와 무릎을 꿇으며) “……그건 지우지 마세요. 그 한 방울은, 당신 거예요.”"),
- N("네시스가 뒤에서 이든을 끄어안는다. 요대한 미소."),
+ N("네시스가 뒤에서 이든을 끌어안는다. 오묘한 미소."),
  hide("miserus"),
  show("nesis","r"),
  S("네시스","“이제 거의 다 왔어요, 이든 님. 포기하지 마세요. 그래야…… 가장 찬란하고 아름다워질 수 있으니까.”"),
@@ -1529,6 +1713,7 @@ const SCRIPT_FULL=[
  N("이든이 손을 뻗는다. 마지막 성흔이 격렬한 공명음과 함께 심장으로 흘러든다. 다섯 성흔의 빛이 하나로 섞여 보랏빛 오라가 탑을 뒤흔든다."),
  sys("교만의 성흔(슈페르) 흡수 완료. 다섯 성흔이 모두 모였습니다."),
  S("이든","“……이것이, 성흔의 끝인가.”"),
+ N("탑 꼭대기에서 내려다보는 세계가 작다. 다섯을 삼킨 몸 안에서 낯선 목소리가 속삭인다. 너보다 높은 자는 없다고. 아주 잠깐, 이든은 등 뒤를 돌아볼 필요를 느끼지 못한다."),
  N("승리의 환호보다 먼저 들려오는 것. 느리고 차가운 박수 소리."),
  hide("super","eden"),
  bg("ruin"),
@@ -1604,7 +1789,7 @@ const SCRIPT_FULL=[
  S("마제스","“내려놓으면 어찌실 겁니까. 그분은 당신들의 동료가 아닙니다. 임시 인식표 하나로 맺어진 사이죠.”"),
  show("arrogant","c"),
  S("아르간트","“그 인식표를 준 건 우리다. 그럼 충분해.”"),
- S("알투스","“너희가 그를 어떤 비극의 제물로 삼든, 어디로 데려가든…… 우리는 반드시 찾아간다.”"),
+ S("알투스","“너희가 이든을 어떤 비극의 제물로 삼든, 어디로 데려가든…… 우리는 반드시 찾아간다.”"),
  S("마제스","“찾아온다라…… 그것도 흥미로운 서사가 되겠군요. 마음대로 하십시오. 다만 잊지 마십시오. 당신들의 발걸음조차 이미 기록의 일부라는 것을.”"),
  N("사제들이 이든을 데리고 공간의 틈으로 사라진다. 알투스가 주먹을 쥔다."),
  S("아르간트","“……어디로 간 거지.”"),
@@ -1650,7 +1835,7 @@ const SCRIPT_FULL=[
  S("카르도","“잘 들어라. 그 아이…… 네시스가 원하는 건 세상이 아니야. 단 한 사람이다. 그 한 사람을 되살리려고, 그 아이는 세상을 통째로 녹여 넣을 거다.”"),
  show("eden","r"),
  S("이든","“알고 계셨어요?”"),
- S("카르도","(화덕을 보며) “게이트가 열리던 날, 벙커 앞에서 친구 손을 놓친 계집애가 하나 있었지. 문 닫힌 쇠문을 손톱이 다 빠지도록 긁던 애. ……대장간에서 그 눈을 다시 봤을 때, 말을 했어야 했는데.”"),
+ S("카르도","(화덕을 보며) “게이트가 열리던 날, 벙커에서 친구 손을 놓친 계집애가 하나 있었지. 문이 다시 열렸을 때, 잿더미 위에서 망토 자락 하나 쥐고 서 있던 애. ……대장간에서 그 눈을 다시 봤을 때, 말을 했어야 했는데.”"),
  N("이든이 보이드 셰이드를 쥔다."),
  hide("eden","kardo"),
  bg("forge"),
@@ -1729,7 +1914,9 @@ const SCRIPT_FULL=[
  show("ira","r"),
  S("이라","“……수장님. 그 아이는 수장님의 생각에 반대했던 녀석입니다.”"),
  S("아우렌","“알고 있다. 그래서 간다. 내 신념이 옳다면, 반대하는 자 하나 지키지 못하는 신념이어선 안 되니까.”"),
- N("아우렌이 먼저 걷는다. 열 명이 뒤따른다."),
+ S("아우렌","“……트리스타티아. 너는 대장간에 들러라. 그 노인에게, 아이가 무사히 떠났다고 전해 다오.”"),
+ S("트리스타티아","“……네, 수장님.”"),
+ N("아우렌이 먼저 걷는다. 아홉이 뒤따르고, 트리스타티아는 홀로 눈보라 쪽으로 돌아선다."),
  hide("ira","auren"),
  bg("forge"),
  N("화덕의 불이 꺼져 있다. 화덕 옆, 낡은 검을 무릎에 올린 채 앉아 있는 카르도. 눈을 감고 있다. 웃는 얼굴로."),
@@ -1773,6 +1960,7 @@ const SCRIPT_FULL=[
  N("정적. 다시 화면이 돌아온다. 같은 벙커 문 앞. 문이 열려 있다. 잿더미 위에 네시스가 혼자 서 있다. 손에는 리라의 낡은 망토 자락 하나. 그 너머는 비춰지지 않는다."),
  N("네시스의 눈에서 피눈물이 흐른다. 그 눈이 처음으로 붉게 물든다. 주변의 잿더미와 잔해가 그녀를 향해 빨려 들기 시작한다."),
  N("그날 네시스의 눈에 처음으로 생긴 색은, 붉은색이었다."),
+ N("그 뒤로 안개가 짙은 곳에 들어설 때마다, 네시스는 자기를 부르는 목소리를 들었다. 손을 놓기 직전의 리라 목소리. 아무도 듣지 못하는, 그녀만의 목소리."),
  hide("lyra","nesis"),
  bg("void"),
  N("네시스가 눈을 뜬다. 인기척. 입구에 누군가 서 있다. 칠흑의 검, 보이드 셰이드를 쥔 이든."),
@@ -1872,7 +2060,7 @@ const SCRIPT_FULL=[
   S("네시스","“……네가 왜 사과해. 나는…… 너를 그 돌 속에 가두기만 했는데. 깨우겠다고, 다시 보겠다고…… 한 번도 네가 뭘 바랐는지는 안 물어봤는데.”"),
   N("네시스가 무너지듯 웃는다. 후회만 남은, 텅 빈 미소."),
   S("네시스","“……이제 괜찮아.”"),
-  N("이든의 공허가 난폭하지 않게 스며든다. 집행자의 힘과 집착이 껍질처럼 벗겨져 이든의 밤하늘 속 별이 된다. 그 자리에는 아무것도 모른 채 숨을 고르는 한 소녀만 남는다. 리라의 사념체가 미소 지으며 빛 속으로 사라진다."),
+  N("이든의 공허가 난폭하지 않게 스며든다. 집행자의 힘과 집착, 그리고 네시스라는 소녀까지 조용히 풀려 이든의 밤하늘 속 붉은 별 하나가 된다. 남은 것은 그녀의 사념, 그 힘뿐이다. 리라의 사념체가 그 별을 한 번 바라보고, 미소 지으며 빛 속으로 사라진다."),
   hide("eden","lyra","nesis")]},
  {when:"ending",v:"B",c:[
   sys("엔딩 B — 인과의 단절: 집착을 끊어 낸 순백의 질서"),
@@ -2011,7 +2199,7 @@ const SCRIPT_FULL=[
  N("깜박. 화덕 식은 재 속에서, 아주 작은 불씨 하나가 빛난다. 이든은 보지 못한다."),
  hide("eden","sensus","sentia"),
  bg("black"),
- N("그는 불을 꺼뜨리지 않겠다고 했다."),
+ N("누군가, 불을 꺼뜨리지 않겠다고 약속했었다."),
  {end:1,final:1}
 ];
 // 일반 플레이는 2막 에필로그의 {end:1}에서 끝난다. 마스터 모드 「전체 스토리」가 켜져 있으면 그대로 3막부터 이어진다.
